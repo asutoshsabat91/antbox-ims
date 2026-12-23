@@ -5,7 +5,7 @@ export function getAppState(db) {
   const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
   return {
     currentWorkDate: map.current_work_date || "2026-12-23",
-    masterSheetId: map.master_sheet_id || "1L00IwzEeDb6m3dvnGTjyStt5f3RnjSZlTHKAGKZUun8",
+    masterSheetId: map.master_sheet_id || "1CELkILlj04aYJEK9NxNsSTEdzh1-JJCSIVFDIQ1W948",
     qapitaSheetId: map.qapita_sheet_id || "1cMWWSf7JjirQUxXWPwe0pZMDd7-ZZ31aMabWeymWIa4"
   };
 }

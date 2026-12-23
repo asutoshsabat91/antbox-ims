@@ -104,7 +104,7 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     // 0. App State & HRMS Connection Config
     const insState = db.prepare("INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)");
     insState.run("current_work_date", INITIAL_WORK_DATE);
-    insState.run("master_sheet_id", process.env.MASTER_TEAMS_SHEET_ID || "1L00IwzEeDb6m3dvnGTjyStt5f3RnjSZlTHKAGKZUun8");
+    insState.run("master_sheet_id", process.env.MASTER_TEAMS_SHEET_ID || "1CELkILlj04aYJEK9NxNsSTEdzh1-JJCSIVFDIQ1W948");
     insState.run("qapita_sheet_id", process.env.QAPITA_METRICS_SHEET_ID || "1cMWWSf7JjirQUxXWPwe0pZMDd7-ZZ31aMabWeymWIa4");
 
     db.prepare(`
