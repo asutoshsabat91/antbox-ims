@@ -207,7 +207,7 @@ test("6. Leave Privacy & Approval Rules (Off in Coming Week for Interns; Manager
   });
   assert.equal(lightMgrDeny.status, 403);
 
-  // Light AntBox AM (Neha Kapoor) CAN approve Light leave
+  // Light AntBox AM (Ishita Pattnaik) CAN approve Light leave
   const amApprove = await apiFetch("/api/leaves/lv2/decision", {
     method: "PATCH",
     persona: "am",
@@ -248,20 +248,20 @@ test("7. Tickets: Intern -> Manager allowed, Intern -> Intern blocked (403), Man
   const mgrTk = await apiFetch("/api/tickets", {
     method: "POST",
     persona: "light_impl",
-    body: { type: "General", to: "Neha Kapoor", subject: "Sprint alignment check" }
+    body: { type: "General", to: "Ishita Pattnaik", subject: "Sprint alignment check" }
   });
   assert.equal(mgrTk.status, 200);
 });
 
 test("8. Remove/Replacement Authority: Client Mgr raises ticket to AM + CC Rohit; ONLY AM or Rohit can directly remove", async () => {
-  // Client Manager (Rasmus) requests replacement for cand-l-15 (Shruthi Pasupathy) -> creates ticket to Neha + CC Rohit; stays deployed!
+  // Client Manager (Rasmus) requests replacement for cand-l-15 (Shruthi Pasupathy) -> creates ticket to Ishita Pattnaik + CC Rohit; stays deployed!
   const reqRep = await apiFetch("/api/candidates/cand-l-15/remove-replace", {
     method: "POST",
     persona: "light_impl",
     body: { type: "Replacement", reason: "Skill mismatch on ERP pod" }
   });
   assert.equal(reqRep.status, 200);
-  assert.equal(reqRep.json.assignedTo, "Neha Kapoor");
+  assert.equal(reqRep.json.assignedTo, "Ishita Pattnaik");
   assert.equal(reqRep.json.ccTo, "Rohit");
   assert.equal(reqRep.json.candidateStillDeployed, true);
 
@@ -273,7 +273,7 @@ test("8. Remove/Replacement Authority: Client Mgr raises ticket to AM + CC Rohit
   });
   assert.equal(mgrDirectFail.status, 403);
 
-  // AntBox AM (Neha Kapoor) handling Light CAN directly execute removal & replace with bench candidate Natasha!
+  // AntBox AM (Ishita Pattnaik) handling Light CAN directly execute removal & replace with bench candidate Natasha!
   const amExec = await apiFetch("/api/candidates/cand-l-15/execute-remove", {
     method: "POST",
     persona: "am",

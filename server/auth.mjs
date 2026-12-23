@@ -12,9 +12,9 @@ export const PERSONAS = {
     tabs: ["Live Floor", "Health", "Sheet DB", "Performance", "Attendance", "Leave", "Tickets"]
   },
   am: {
-    id: "am", name: "Neha Kapoor", email: "neha@theantbox.com", label: "AntBox AM · Light & Qapita",
+    id: "am", name: "Ishita Pattnaik", email: "ishita.pattnaik@theantbox.com", label: "AntBox AM · Light (Ishita Pattnaik)",
     dashboard: "AntBox", av: 13, amUserId: "abx-2",
-    scope: "Light & Qapita in full (Direct Remove/Replace) · Kutlerri summary",
+    scope: "Light in full (Direct Remove/Replace) · Qapita & Kutlerri summary",
     tabs: ["Live Floor", "Health", "Sheet DB", "Performance", "Attendance", "Leave", "Tickets"]
   },
   light_head: {

@@ -335,7 +335,7 @@ document.addEventListener("click", e => {
   if (act === "request-seat") {
     const cid = actEl.dataset.client;
     const cl = DATA.clients.find(x => x.id === cid);
-    return openNewTicketDrawer(DATA, { type: "New candidate", to: cl?.am || "Neha Kapoor", client: cid, subject: `New intern request for ${actEl.dataset.team} (${cid})`, note: `Clicked open seat on Roam Live Floor in ${cid} · ${actEl.dataset.team}.` });
+    return openNewTicketDrawer(DATA, { type: "New candidate", to: cl?.am || "Ishita Pattnaik", client: cid, subject: `New intern request for ${actEl.dataset.team} (${cid})`, note: `Clicked open seat on Roam Live Floor in ${cid} · ${actEl.dataset.team}.` });
   }
 
   if (act === "probe-hrms") {

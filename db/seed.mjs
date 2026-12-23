@@ -124,8 +124,9 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
       "INSERT OR REPLACE INTO antbox_users (id, name, email, role, title, avatar_seed, status, clock_in, clock_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     insUser.run("abx-1", "Rohit", "rohit@theantbox.com", "admin", "Admin (AntBox Owner)", 12, "in", "08:50", "");
-    insUser.run("abx-2", "Neha Kapoor", "neha@theantbox.com", "account_manager", "Account Manager (Light & Qapita)", 13, "in", "09:00", "");
-    insUser.run("abx-3", "Rahul Sharma", "rahul@theantbox.com", "account_manager", "Account Manager (Kutlerri)", 14, "in", "09:10", "");
+    insUser.run("abx-2", "Ishita Pattnaik", "ishita.pattnaik@theantbox.com", "account_manager", "Account Manager (Light)", 13, "in", "09:00", "");
+    insUser.run("abx-3", "Neha Kapoor", "neha@theantbox.com", "account_manager", "Account Manager (Qapita)", 15, "in", "09:05", "");
+    insUser.run("abx-4", "Rahul Sharma", "rahul@theantbox.com", "account_manager", "Account Manager (Kutlerri)", 14, "in", "09:10", "");
 
     // 2. Clients
     const insClient = db.prepare(
@@ -133,17 +134,17 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     );
     insClient.run(
       "Light", "Light", "Task-based", "abx-2", "Ron", "AI Finance & ERP", null,
-      "AntBox AM (Neha Kapoor) approves/rejects leave. Client Manager sees request read-only.",
+      "AntBox AM (Ishita Pattnaik) approves/rejects leave. Client Manager sees request read-only.",
       "Intern -> Manager or Client Manager -> AntBox AM tickets."
     );
     insClient.run(
-      "Qapita", "Qapita", "Target-based", "abx-2", "Qapita Manager",
+      "Qapita", "Qapita", "Target-based", "abx-3", "Qapita Manager",
       "Equity & Cap-Table SaaS · Single Team / Single Manager", "Today, 09:00 AM",
       "Qapita Manager approves/rejects directly (AntBox not required).",
       "Intern -> Manager or Manager <-> AntBox AM tickets."
     );
     insClient.run(
-      "Kutlerri", "Kutlerri", "Internal Review", "abx-3", "Kutlerri Head",
+      "Kutlerri", "Kutlerri", "Internal Review", "abx-4", "Kutlerri Head",
       "No IMS Score · Leave via people.theantbox.com · Tools Internal", null,
       "Intern emails manager -> applies on people.theantbox.com -> HR confirms -> shown in IMS.",
       "Handled internally by Kutlerri outside IMS."
@@ -243,7 +244,7 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
       });
       insCal.run(`${id}-cal1`, id, "14:00", "14:20", `Light ${team.split(" ")[0]} Daily Stand-up`, manager, 0);
       insCal.run(`${id}-cal2`, id, "16:30", "17:15", iimManager ? `Implementation Sync w/ ${iimManager}` : `${team.split(" ")[0]} Sprint Review`, iimManager || manager, 1);
-      insCal.run(`${id}-cal3`, id, "19:00", "19:30", "AntBox Proof-of-Work Check-in", "Neha Kapoor", 0);
+      insCal.run(`${id}-cal3`, id, "19:00", "19:30", "AntBox Proof-of-Work Check-in", "Ishita Pattnaik", 0);
     });
 
     // Qapita (10 interns — single team, single manager)
@@ -285,12 +286,12 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     const insLeave = db.prepare(
       "INSERT OR REPLACE INTO leaves (id, candidate_id, dates, day_indices_json, reason, status, manager_checked, decided_by, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
-    insLeave.run("lv1", "cand-l-5", "22–23 Dec", "[0,1]", "University Semester Exams", "Approved", 1, "Neha Kapoor", "HRMS");
+    insLeave.run("lv1", "cand-l-5", "22–23 Dec", "[0,1]", "University Semester Exams", "Approved", 1, "Ishita Pattnaik", "HRMS");
     insLeave.run("lv2", "cand-l-10", "26 Dec", "[4]", "Family travel", "Pending", 0, "", "IMS");
-    insLeave.run("lv3", "cand-l-18", "23 Dec", "[1]", "Medical appointment", "Approved", 1, "Neha Kapoor", "HRMS");
+    insLeave.run("lv3", "cand-l-18", "23 Dec", "[1]", "Medical appointment", "Approved", 1, "Ishita Pattnaik", "HRMS");
     insLeave.run("lv4", "cand-q-4", "22–23 Dec", "[0,1]", "Family function", "Approved", 1, "Qapita Manager", "IMS");
     insLeave.run("lv5", "cand-q-1", "25 Dec", "[3]", "Personal leave", "Pending", 0, "", "IMS");
-    insLeave.run("lv6", "cand-l-12", "24 Dec", "[2]", "College viva", "Approved", 1, "Neha Kapoor", "IMS");
+    insLeave.run("lv6", "cand-l-12", "24 Dec", "[2]", "College viva", "Approved", 1, "Ishita Pattnaik", "IMS");
 
     // 5b. Manager Leaves (Visible to Managers & Rohit ONLY — NEVER interns)
     const insMgrLeave = db.prepare(
@@ -298,7 +299,7 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     );
     insMgrLeave.run("mlv1", "Kristine", "Light Manager (CSM & L&D)", "Light", "25 Dec", "[3]", "Christmas Holiday", "Approved");
     insMgrLeave.run("mlv2", "Rasmus", "Light Manager (Implementation)", "Light", "26 Dec", "[4]", "Annual Leave", "Approved");
-    insMgrLeave.run("mlv3", "Neha Kapoor", "AntBox Account Manager", "Light", "24 Dec", "[2]", "Half-day personal", "Approved");
+    insMgrLeave.run("mlv3", "Ishita Pattnaik", "AntBox Account Manager (Light)", "Light", "24 Dec", "[2]", "Half-day personal", "Approved");
 
     // 6. Tickets (Intern -> Managers, and Managers <-> Managers; NO Intern <-> Intern)
     const insTk = db.prepare(
@@ -307,10 +308,10 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     const insMsg = db.prepare(
       "INSERT INTO ticket_messages (ticket_id, author, message, time_label) VALUES (?, ?, ?, ?)"
     );
-    insTk.run("TK-501", "Tool access", "Light Staging Sandbox + Linear access for Philips P", "Piyush Pandey", "candidate", "Rasmus", "Neha Kapoor", "Light", "cand-l-10", "Open", "High", 0, "Today, 09:40");
+    insTk.run("TK-501", "Tool access", "Light Staging Sandbox + Linear access for Philips P", "Piyush Pandey", "candidate", "Rasmus", "Ishita Pattnaik", "Light", "cand-l-10", "Open", "High", 0, "Today, 09:40");
     insMsg.run("TK-501", "Piyush Pandey", "Hi Rasmus, requesting staging sandbox & Linear credentials for Habib Koubaa's ERP implementation account.", "09:40");
 
-    insTk.run("TK-502", "Tool access", "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)", "Kristine", "manager", "Neha Kapoor", "", "Light", "cand-l-1", "Open", "High", 0, "Today, 09:20");
+    insTk.run("TK-502", "Tool access", "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)", "Kristine", "manager", "Ishita Pattnaik", "", "Light", "cand-l-1", "Open", "High", 0, "Today, 09:20");
     insMsg.run("TK-502", "Kristine", "Sydney needs a HubSpot seat to log CSM QBR notes. Requesting AntBox AM provisioning.", "09:20");
 
     insTk.run("TK-503", "New candidate", "Start dialer onboarding for Cohort 3 (Soumya & Monjita)", "Qapita Manager", "manager", "Neha Kapoor", "Rohit", "Qapita", null, "Open", "High", 0, "Today, 09:05");
