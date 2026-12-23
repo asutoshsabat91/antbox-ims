@@ -75,6 +75,9 @@ test("1. Health check, Rohit (Admin), Live Floor tab, and 45 seeded candidates w
   assert.equal(sambit.clientEmail, "sam.kd@light.inc");
   assert.equal(ishika.clientEmail, "iris.v@light.inc");
   assert.equal(ankit.clientEmail, "alex.k@light.inc");
+  const sudhanshu = boot.json.candidates.find(c => c.email === "sudhanshu.mohapatra@theantbox.com");
+  assert.ok(sudhanshu, "Sudhanshu Mahapatra must match exact AntBox email");
+  assert.equal(sudhanshu.name, "Sudhanshu Mahapatra");
 });
 
 test("2. Strict server-side RBAC: Kristine sees CSM & L&D in full, other 6 Light teams stripped", async () => {

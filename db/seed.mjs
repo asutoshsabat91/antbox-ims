@@ -49,7 +49,7 @@ const QAPITA_RAW = [
   ["Swagat Nayak","swagat.nayak@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
   ["Arkadeep Karmakar","arkadeep.karmakar@theantbox.com","Intern","Ramping","Cohort 3 — New"],
   ["Saswat Mahapatra","saswat.mahapatra@theantbox.com","Intern","Ramping","Cohort 3 — New"],
-  ["Sudhansu Mohapatra","sudhansu.mohapatra@theantbox.com","Intern","Ramping","Cohort 3 — New"],
+  ["Sudhanshu Mahapatra","sudhanshu.mohapatra@theantbox.com","Intern","Ramping","Cohort 3 — New"],
   ["Soumya Rautray","soumya.rautray@theantbox.com","Intern","Not started","Cohort 3 — New"],
   ["Monjita Sarkar","monjita.sarkar@theantbox.com","Intern","Not started","Cohort 3 — New"]
 ];
