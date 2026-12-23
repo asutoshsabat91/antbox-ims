@@ -379,4 +379,30 @@ test("10. Work-Email Login, Signed Session Cookie, @light.inc & @theantbox.com R
   const samJson = await samLogin.json();
   assert.equal(samJson.user.name, "Sambit Kumar Das");
   assert.equal(samJson.user.dashboard, "Candidate");
+
+  // Separate AM accounts: Ishita Pattnaik (Light AM) vs Sukhman (Qapita AM)
+  const ishitaBoot = await apiFetch("/api/bootstrap", { persona: "am" });
+  assert.equal(ishitaBoot.json.persona.name, "Ishita Pattnaik");
+  assert.equal(ishitaBoot.json.candidates.filter(c => c.client === "Light" && c.fullAccess).length, 34);
+  assert.equal(ishitaBoot.json.candidates.filter(c => c.client === "Qapita" && c.fullAccess).length, 0);
+
+  const sukhmanLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "sukhman@theantbox.com" })
+  });
+  assert.equal(sukhmanLogin.status, 200);
+  const sukhmanCookie = sukhmanLogin.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  const sukhmanBoot = await (await fetch(`${baseUrl}/api/bootstrap`, { headers: { Cookie: sukhmanCookie } })).json();
+  assert.equal(sukhmanBoot.persona.name, "Sukhman");
+  assert.equal(sukhmanBoot.candidates.filter(c => c.client === "Qapita" && c.fullAccess).length, 10);
+  assert.equal(sukhmanBoot.candidates.filter(c => c.client === "Light" && c.fullAccess).length, 0);
+
+  // Sukhman (Qapita AM) cannot directly remove a Light intern -> 403!
+  const crossAmRemove = await apiFetch("/api/candidates/cand-l-1/execute-remove", {
+    method: "POST",
+    persona: "am_qapita",
+    body: { reason: "Cross-client check" }
+  });
+  assert.equal(crossAmRemove.status, 403);
 });

@@ -125,7 +125,7 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     );
     insUser.run("abx-1", "Rohit", "rohit@theantbox.com", "admin", "Admin (AntBox Owner)", 12, "in", "08:50", "");
     insUser.run("abx-2", "Ishita Pattnaik", "ishita.pattnaik@theantbox.com", "account_manager", "Account Manager (Light)", 13, "in", "09:00", "");
-    insUser.run("abx-3", "Neha Kapoor", "neha@theantbox.com", "account_manager", "Account Manager (Qapita)", 15, "in", "09:05", "");
+    insUser.run("abx-3", "Sukhman", "sukhman@theantbox.com", "account_manager", "Account Manager (Qapita)", 15, "in", "09:05", "");
     insUser.run("abx-4", "Rahul Sharma", "rahul@theantbox.com", "account_manager", "Account Manager (Kutlerri)", 14, "in", "09:10", "");
 
     // 2. Clients
@@ -314,7 +314,7 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     insTk.run("TK-502", "Tool access", "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)", "Kristine", "manager", "Ishita Pattnaik", "", "Light", "cand-l-1", "Open", "High", 0, "Today, 09:20");
     insMsg.run("TK-502", "Kristine", "Sydney needs a HubSpot seat to log CSM QBR notes. Requesting AntBox AM provisioning.", "09:20");
 
-    insTk.run("TK-503", "New candidate", "Start dialer onboarding for Cohort 3 (Soumya & Monjita)", "Qapita Manager", "manager", "Neha Kapoor", "Rohit", "Qapita", null, "Open", "High", 0, "Today, 09:05");
+    insTk.run("TK-503", "New candidate", "Start dialer onboarding for Cohort 3 (Soumya & Monjita)", "Qapita Manager", "manager", "Sukhman", "Rohit", "Qapita", null, "Open", "High", 0, "Today, 09:05");
     insMsg.run("TK-503", "Qapita Manager", "Soumya Rautray & Monjita Sarkar are marked 'Not started' — please activate calling IDs.", "09:05");
 
     insTk.run("TK-504", "General", "Confirm Kutlerri first cohort deployment from AntBox bench", "Rohit", "antbox", "Rahul Sharma", "", "Kutlerri", "cand-natasha", "Forwarded", "Normal", 0, "Yesterday");

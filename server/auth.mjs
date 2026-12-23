@@ -17,6 +17,12 @@ export const PERSONAS = {
     scope: "Light in full (Direct Remove/Replace) · Qapita & Kutlerri summary",
     tabs: ["Live Floor", "Health", "Sheet DB", "Performance", "Attendance", "Leave", "Tickets"]
   },
+  am_qapita: {
+    id: "am_qapita", name: "Sukhman", email: "sukhman@theantbox.com", label: "AntBox AM · Qapita (Sukhman)",
+    dashboard: "AntBox", av: 15, amUserId: "abx-3",
+    scope: "Qapita in full (Direct Remove/Replace) · Light & Kutlerri summary",
+    tabs: ["Live Floor", "Health", "Sheet DB", "Performance", "Attendance", "Leave", "Tickets"]
+  },
   light_head: {
     id: "light_head", name: "Ron", email: "ron@light.inc", label: "Light Head · All 8 Teams",
     dashboard: "Client", av: 15, client: "Light", teams: "ALL",
@@ -124,11 +130,12 @@ export function resolveUserByEmail(db, rawEmail) {
       };
     }
     const managed = db.prepare("SELECT name FROM clients WHERE am_user_id = ?").all(abx.id).map(r => r.name);
+    const amId = abx.id === "abx-2" ? "am" : abx.id === "abx-3" ? "am_qapita" : `am_${abx.id}`;
     return {
-      id: "am",
+      id: amId,
       name: abx.name,
       email: abx.email,
-      label: `AntBox AM · ${managed.join(" & ") || "Clients"}`,
+      label: `AntBox AM · ${managed.join(" & ") || "Clients"} (${abx.name})`,
       dashboard: "AntBox",
       av: abx.avatar_seed,
       amUserId: abx.id,
@@ -249,13 +256,15 @@ export function canSeeClient(persona, clientId) {
   return persona.client === clientId;
 }
 
+const isAccountManager = p => Boolean(p && p.dashboard === "AntBox" && p.id !== "admin");
+
 export function canSeeCandidateFull(persona, cand) {
   if (!cand.client) {
     if (persona.dashboard === "AntBox") return true;
     return persona.dashboard === "Candidate" && persona.candidateId === cand.id;
   }
   if (persona.id === "admin") return true;
-  if (persona.id === "am") return cand.amName === persona.name;
+  if (isAccountManager(persona)) return cand.amName === persona.name;
   if (persona.client !== cand.client) return false;
   if (persona.teams === "ALL") return true;
   return Array.isArray(persona.teams) && persona.teams.includes(cand.team);
@@ -265,7 +274,7 @@ export function canApproveLeave(persona, leave, cand) {
   if (leave.status !== "Pending") return false;
   if (!cand.client) return false;
   if (persona.id === "admin") return true;
-  if (persona.id === "am" && cand.clientModel === "Task-based" && cand.amName === persona.name) return true;
+  if (isAccountManager(persona) && cand.clientModel === "Task-based" && cand.amName === persona.name) return true;
   if (persona.id === "qapita_mgr" && cand.clientModel === "Target-based") return true;
   return false;
 }
@@ -273,7 +282,7 @@ export function canApproveLeave(persona, leave, cand) {
 export function canDirectRemoveCandidate(persona, cand) {
   if (!cand || !cand.client) return false;
   if (persona.id === "admin") return true;
-  if (persona.id === "am" && cand.amName === persona.name) return true;
+  if (isAccountManager(persona) && cand.amName === persona.name) return true;
   return false;
 }
 

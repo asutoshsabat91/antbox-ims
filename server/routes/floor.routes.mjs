@@ -173,7 +173,7 @@ export function registerFloorRoutes(router) {
       .filter(t => {
         if (persona.id === "admin") return true;
         if (persona.dashboard === "Candidate") return t.created_by === persona.name;
-        if (persona.id === "am") {
+        if (persona.dashboard === "AntBox" && persona.id !== "admin") {
           return t.created_by === persona.name || t.assigned_to === persona.name || t.cc_to === persona.name || (t.client_id && clientAm.get(t.client_id) === persona.name);
         }
         if (persona.id === "light_head") return t.client_id === "Light";

@@ -389,7 +389,7 @@ export function renderHealthView(data) {
     <div class="grid-3">
       ${data.clients.map(cl => {
         const members = deployed(data).filter(c => c.client === cl.id);
-        const isRestricted = r.id === "am" && cl.am !== r.name;
+        const isRestricted = r.dashboard === "AntBox" && r.id !== "admin" && cl.am !== r.name;
         const inCount = members.filter(c => c.status === "in").length;
         const pct = members.length ? Math.round((inCount / members.length) * 100) : null;
         const clOpen = data.tickets.filter(t => t.client === cl.id && t.status !== "Resolved").length;
