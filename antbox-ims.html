@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AntBox IMS — Virtual HQ &amp; Relational Org Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#F4F2EC;
+  --paper:#FAF9F5;
+  --surface:#FFFFFF;
+  --surface-2:#F8F7F2;
+  --ink:#141311;
+  --ink-2:#3C3934;
+  --muted:#736D63;
+  --subtle:#9E978B;
+  --line:#E7E3D8;
+  --line-strong:#D5CFC2;
+  --brand:#7C3AED;
+  --brand-hover:#6D28D9;
+  --brand-deep:#4C1D95;
+  --brand-soft:#F3EEFF;
+  --brand-ring:#DDD0FE;
+  --ok:#10B981;
+  --ok-soft:#ECFDF5;
+  --ok-ink:#047857;
+  --warn:#F59E0B;
+  --warn-soft:#FFFBEB;
+  --warn-ink:#B45309;
+  --danger:#EF4444;
+  --danger-soft:#FEF2F2;
+  --danger-ink:#B91C1C;
+  --blue:#3B82F6;
+  --blue-soft:#EFF6FF;
+  --blue-ink:#1D4ED8;
+  --shadow-xs:0 1px 2px rgba(20,19,17,.05);
+  --shadow-sm:0 2px 6px rgba(20,19,17,.05),0 1px 2px rgba(20,19,17,.04);
+  --shadow-lg:0 24px 56px -16px rgba(20,19,17,.2),0 4px 14px rgba(20,19,17,.06);
+  --font-display:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sidebar-w:248px;
+  --topbar-h:62px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--canvas);color:var(--ink);font:14px/1.5 var(--font-body);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* App Shell */
+.shell{display:grid;grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:var(--topbar-h) 1fr;height:100vh;width:100vw}
+
+/* Sidebar */
+.sidebar{grid-row:1/-1;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:15px 13px 13px;gap:12px;overflow-y:auto;z-index:20}
+.brand-row{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 10px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-name{font:800 17px/1 var(--font-display);letter-spacing:-.03em;color:var(--ink)}
+.brand-name span{color:var(--brand)}
+.brand-badge{font:600 10px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-ring);padding:4px 7px;border-radius:99px}
+
+.nav-section-label{font:600 10.5px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--subtle);padding:4px 10px 2px}
+.nav-list{display:flex;flex-direction:column;gap:3px}
+.nav-btn{display:flex;align-items:center;gap:10px;padding:8.5px 11px;border-radius:12px;color:var(--ink-2);font-weight:500;font-size:13.5px;transition:background .15s,color .15s;text-align:left;width:100%}
+.nav-btn svg{width:17px;height:17px;stroke:currentColor;flex:none;opacity:.75}
+.nav-btn:hover{background:var(--surface-2);color:var(--ink)}
+.nav-btn.active{background:var(--brand-soft);color:var(--brand-deep);font-weight:600}
+.nav-btn.active svg{opacity:1;stroke:var(--brand)}
+.nav-pill{margin-left:auto;font:600 10.5px/1 var(--font-mono);padding:3px 7px;border-radius:99px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.nav-btn.active .nav-pill{background:var(--brand);color:#fff;border-color:var(--brand)}
+.nav-pill.alert{background:var(--danger-soft);color:var(--danger-ink);border-color:#FECACA}
+
+/* Sidebar Live Presence Pulse */
+.pulse-box{margin-top:2px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:11px;display:flex;flex-direction:column;gap:9px}
+.pulse-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--ink-2)}
+.live-dot{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 var(--font-mono);color:var(--ok-ink)}
+.live-dot i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(16,185,129,.22);animation:pulseDot 2s infinite}
+@keyframes pulseDot{0%,100%{box-shadow:0 0 0 2px rgba(16,185,129,.28)}50%{box-shadow:0 0 0 6px rgba(16,185,129,.08)}}
+.pulse-avatars{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.mini-av{width:28px;height:28px;border-radius:50%;position:relative;border:2px solid var(--surface);box-shadow:var(--shadow-xs);transition:transform .15s;padding:0}
+.mini-av:hover{transform:translateY(-2px) scale(1.06);z-index:2}
+.mini-av svg{width:100%;height:100%;border-radius:50%;display:block}
+.mini-av::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;border:1.8px solid var(--surface);background:var(--subtle)}
+.mini-av.in::after{background:var(--ok)}
+.mini-av.leave::after{background:var(--warn)}
+
+.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.sync-pill{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;color:var(--ink-2);transition:border-color .15s}
+.sync-pill:hover{border-color:var(--brand-ring);background:var(--brand-soft);color:var(--brand-deep)}
+.me-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface);transition:border-color .15s;text-align:left;width:100%}
+.me-card:hover{border-color:var(--line-strong)}
+.me-meta{min-width:0;flex:1}
+.me-name{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-role{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Top Bar */
+.topbar{background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px;z-index:15}
+.top-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.page-title{font:700 15.5px/1.1 var(--font-display);letter-spacing:-.02em;white-space:nowrap}
+.scope-chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);padding:4px 10px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px}
+.scope-chip b{color:var(--ink);font-weight:600}
+
+.top-right{display:flex;align-items:center;gap:8px;flex:none}
+.search-trigger{display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:12px;min-width:155px;justify-content:space-between;transition:border-color .15s,background .15s}
+.search-trigger:hover{border-color:var(--line-strong);background:var(--surface);color:var(--ink)}
+.kbd{font:600 10.5px/1 var(--font-mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--muted)}
+
+.role-wrap{display:flex;align-items:center;gap:6px;background:var(--brand-soft);border:1px solid var(--brand-ring);padding:3px 5px 3px 10px;border-radius:99px}
+.role-wrap label{font:600 10.5px/1 var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--brand-deep)}
+.role-select{background:var(--surface);border:1px solid var(--brand-ring);border-radius:99px;padding:5px 26px 5px 10px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;appearance:none;max-width:240px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236D28D9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:99px;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);transition:all .15s;white-space:nowrap}
+.btn:hover{border-color:var(--line-strong);background:var(--surface-2);transform:translateY(-1px)}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 4px 14px -4px rgba(124,58,237,.5)}
+.btn-primary:hover{background:var(--brand-hover);border-color:var(--brand-hover);color:#fff}
+.btn-dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-dark:hover{background:#2B2925;color:#fff}
+.btn-danger{background:var(--danger-soft);border-color:#FECACA;color:var(--danger-ink)}
+.btn-danger:hover{background:#FEE2E2;border-color:#FCA5A5}
+.btn-ok{background:var(--ok-soft);border-color:#A7F3D0;color:var(--ok-ink)}
+.btn-ok:hover{background:#D1FAE5;border-color:#6EE7B7}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-icon{width:34px;height:34px;padding:0;border-radius:10px}
+
+/* Viewport */
+.viewport{overflow-y:auto;overflow-x:hidden;position:relative;background:var(--canvas)}
+.viewport.floor-mode{background-image:radial-gradient(#D5D0C3 1.15px,transparent 1.15px);background-size:22px 22px;padding:16px 20px 110px}
+.viewport.page-mode{padding:22px 26px 64px}
+.container{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+
+/* ROAM SPATIAL FLOOR MAP */
+.floor-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;position:sticky;top:0;z-index:8;pointer-events:none}
+.floor-controls>*{pointer-events:auto}
+.seg-group{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border:1px solid var(--line);padding:4px;border-radius:99px;box-shadow:var(--shadow-sm)}
+.seg-btn{padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;color:var(--muted);transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg-btn:hover{color:var(--ink)}
+.seg-btn.active{background:var(--ink);color:#fff}
+.seg-dot{width:7px;height:7px;border-radius:50%}
+
+.hq-stage{transform-origin:top center;transition:transform .22s cubic-bezier(.2,.8,.2,1);max-width:1380px;margin:0 auto}
+.hq-building{background:rgba(255,255,255,.78);backdrop-filter:blur(8px);border:2px solid #D9D4C7;border-radius:30px;padding:20px;box-shadow:0 28px 60px -28px rgba(20,19,17,.18),inset 0 0 0 6px #F9F8F4}
+.hq-building-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;padding:0 4px}
+.hq-wing-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+
+.wing{grid-column:span 12;background:#FDFCF9;border:2px solid #DDD8CB;border-radius:24px;padding:18px;position:relative;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px -16px rgba(20,19,17,.12);background-image:linear-gradient(to right,rgba(215,210,198,.2) 1px,transparent 1px),linear-gradient(to bottom,rgba(215,210,198,.2) 1px,transparent 1px);background-size:28px 28px}
+.wing.span-8{grid-column:span 8}
+.wing.span-4{grid-column:span 4}
+.wing.lobby-wing{background:linear-gradient(135deg,#FDFCFF 0%,#F5F0FF 100%);border-color:var(--brand-ring)}
+.wing.tbd-wing{background:#FAF9F5;border-style:dashed;border-color:#CFC8B8}
+.wing-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wing-title{font:800 16px/1.2 var(--font-display);letter-spacing:-.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wing-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wing-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* Capsules (Rooms) */
+.capsule-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:13px}
+.capsule{background:rgba(255,255,255,.95);border:1.5px solid #DFD9CA;border-radius:20px;padding:14px 15px 15px;position:relative;transition:border-color .18s,box-shadow .18s}
+.capsule:hover{border-color:#C7C0B0;box-shadow:var(--shadow-sm)}
+.capsule::before{content:"";position:absolute;top:-2px;left:26px;width:32px;height:4px;background:#FDFCF9;border-left:1.5px solid #C9C3B5;border-right:1.5px solid #C9C3B5}
+.capsule::after{content:"";position:absolute;top:2px;left:26px;width:20px;height:20px;border-bottom-right-radius:20px;border-right:1px dashed rgba(160,152,138,.45);border-bottom:1px dashed rgba(160,152,138,.45);pointer-events:none}
+.capsule-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px;padding-left:2px}
+.capsule-name{font:700 13.5px/1.2 var(--font-display);color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.capsule-mgr{font-size:11.5px;color:var(--muted);margin-top:2px}
+.capsule-restricted{background:#F8F7F3;border-style:dashed}
+
+/* Desks */
+.desk-floor{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;align-items:start;position:relative;padding-top:2px}
+.plant-decor{position:absolute;right:7px;bottom:7px;width:24px;height:24px;opacity:.7;pointer-events:none}
+.desk-spot{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 7px;border-radius:14px;position:relative;transition:background .15s,transform .15s;border:1px solid transparent;background:transparent}
+.desk-spot:hover{background:var(--brand-soft);border-color:var(--brand-ring);transform:translateY(-2px);z-index:6}
+.desk-spot.dimmed{opacity:.18;filter:grayscale(.75)}
+.desk-spot.match{background:var(--brand-soft);border-color:var(--brand);box-shadow:0 0 0 3px rgba(124,58,237,.16)}
+.desk-surface{width:68px;height:21px;border-radius:7px;background:linear-gradient(180deg,#F4EFE4,#EAE3D4);border:1px solid #DDD5C5;position:relative;margin-bottom:-16px;display:flex;align-items:flex-start;justify-content:center;padding-top:3px;gap:4px}
+.desk-surface::before{content:"";width:22px;height:4.5px;border-radius:2px;background:#BFB8A8}
+.desk-surface::after{content:"";width:5px;height:5px;border-radius:50%;background:#D6CFC0;border:1px solid #C2BAAB}
+.desk-avatar-wrap{position:relative;width:48px;height:48px;border-radius:50%;padding:2.5px;background:var(--surface);box-shadow:0 4px 10px rgba(20,19,17,.12);transition:transform .18s;z-index:2}
+.desk-spot:hover .desk-avatar-wrap{transform:scale(1.06)}
+.desk-avatar-wrap.in{box-shadow:0 0 0 2.2px var(--ok),0 5px 14px rgba(16,185,129,.22)}
+.desk-avatar-wrap.leave{box-shadow:0 0 0 2.2px var(--warn),0 5px 12px rgba(245,158,11,.2)}
+.desk-avatar-wrap.out{box-shadow:0 0 0 2px #CBD5E1;opacity:.72}
+.desk-avatar-wrap svg{width:100%;height:100%;border-radius:50%;display:block}
+.desk-status-badge{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;border:2px solid var(--surface)}
+.desk-status-badge.in{background:var(--ok)}
+.desk-status-badge.leave{background:var(--warn)}
+.desk-status-badge.out{background:#94A3B8}
+.desk-score-pill{position:absolute;left:-7px;top:-4px;font:700 9.5px/1 var(--font-mono);padding:2.5px 4.5px;border-radius:99px;background:var(--ink);color:#fff;border:1.5px solid var(--surface);box-shadow:var(--shadow-xs)}
+.desk-score-pill.good{background:var(--ok-ink)}
+.desk-score-pill.mid{background:var(--brand-deep)}
+.desk-score-pill.low{background:var(--danger-ink)}
+.desk-name{font:600 11.5px/1.2 var(--font-body);color:var(--ink);text-align:center;max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-alias{font:600 10px/1 var(--font-mono);color:var(--brand-deep);background:var(--brand-soft);padding:2px 5px;border-radius:6px;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-meta{font:500 10px/1.1 var(--font-mono);color:var(--muted);text-align:center}
+
+.empty-seat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 6px;border-radius:14px;border:1.5px dashed #D6D0C2;color:var(--subtle);min-height:98px;transition:all .15s}
+.empty-seat:hover{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-deep)}
+.empty-circle{width:36px;height:36px;border-radius:50%;border:1.5px dashed currentColor;display:grid;place-items:center;font-size:17px}
+
+/* Hover Presence Popover */
+.presence-pop{position:fixed;z-index:60;width:285px;background:rgba(255,255,255,.97);backdrop-filter:blur(16px);border:1px solid var(--line-strong);border-radius:18px;padding:14px;box-shadow:var(--shadow-lg);pointer-events:none;opacity:0;transform:translateY(6px) scale(.98);transition:opacity .14s,transform .14s}
+.presence-pop.show{opacity:1;transform:translateY(0) scale(1)}
+
+/* Roam Floating Bottom Dock */
+.roam-dock{position:fixed;bottom:18px;left:calc(var(--sidebar-w) + (100vw - var(--sidebar-w))/2);transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:99px;background:rgba(255,255,255,.92);backdrop-filter:blur(18px);border:1px solid var(--line-strong);box-shadow:0 18px 44px -12px rgba(20,19,17,.22),0 2px 8px rgba(20,19,17,.06)}
+.dock-divider{width:1px;height:24px;background:var(--line);margin:0 2px}
+.zoom-pill{display:inline-flex;align-items:center;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:2px}
+.zoom-pill button{width:26px;height:26px;border-radius:50%;font-weight:700;color:var(--ink-2);display:grid;place-items:center}
+.zoom-pill button:hover{background:var(--surface);color:var(--ink)}
+.zoom-pill span{font:600 11px/1 var(--font-mono);padding:0 6px;color:var(--muted)}
+
+/* Cards, Stats, Badges, Tables */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:14px}
+.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:17px 19px;box-shadow:var(--shadow-xs);display:flex;flex-direction:column;gap:5px}
+.stat-label{font-size:12px;font-weight:500;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.stat-val{font:800 28px/1.1 var(--font-display);letter-spacing:-.03em;color:var(--ink)}
+.stat-sub{font-size:12px;color:var(--muted)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px 22px;box-shadow:var(--shadow-xs)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card-title{font:700 16px/1.2 var(--font-display);letter-spacing:-.02em}
+.card-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3.5px 9px;border-radius:99px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.badge-brand{background:var(--brand-soft);color:var(--brand-deep);border-color:var(--brand-ring)}
+.badge-ok{background:var(--ok-soft);color:var(--ok-ink);border-color:#A7F3D0}
+.badge-warn{background:var(--warn-soft);color:var(--warn-ink);border-color:#FDE68A}
+.badge-danger{background:var(--danger-soft);color:var(--danger-ink);border-color:#FECACA}
+.badge-blue{background:var(--blue-soft);color:var(--blue-ink);border-color:#BFDBFE}
+.badge-neutral{background:var(--surface-2);color:var(--ink-2);border-color:var(--line)}
+
+/* Tables */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font:600 11px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:10px 11px;border-bottom:1px solid var(--line);background:var(--paper);white-space:nowrap}
+th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+td{padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+tr:last-child td{border-bottom:none}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:var(--paper)}
+.person-cell{display:flex;align-items:center;gap:10px;text-align:left}
+.person-cell .av-sm{width:32px;height:32px;border-radius:50%;flex:none}
+.person-cell .av-sm svg{width:100%;height:100%;border-radius:50%}
+
+/* Progress & Rings */
+.bar-wrap{display:flex;align-items:center;gap:10px;min-width:120px}
+.bar{flex:1;height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),#A855F7);transition:width .35s ease}
+.bar>i.ok{background:linear-gradient(90deg,#10B981,#34D399)}
+.bar>i.danger{background:linear-gradient(90deg,#EF4444,#F87171)}
+.ring-wrap{position:relative;width:76px;height:76px;flex:none}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-label{position:absolute;inset:0;display:grid;place-items:center;font:800 16px/1 var(--font-display)}
+
+/* Forms */
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;font-weight:600;color:var(--ink-2)}
+.input,.select,.textarea{background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:8.5px 12px;font-size:13px;transition:border-color .15s,box-shadow .15s;width:100%}
+.input:focus,.select:focus,.textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(124,58,237,.14)}
+
+/* Kanban */
+.kanban{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:15px;align-items:start}
+.kanban-col{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.kanban-col-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+.ticket-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow-xs);display:flex;flex-direction:column;gap:10px}
+.ticket-log{background:var(--paper);border-radius:10px;padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--brand-ring)}
+
+/* Action Items, Calendar, Org Chart, Week Strip, Shift Track */
+.task-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.task-item.done{background:var(--paper)}
+.task-item.done .task-text{text-decoration:line-through;color:var(--muted)}
+.chk-btn{width:22px;height:22px;border-radius:7px;border:2px solid var(--line-strong);display:grid;place-items:center;flex:none}
+.task-item.done .chk-btn{background:var(--ok);border-color:var(--ok);color:#fff}
+.cal-item{display:flex;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--paper);align-items:center}
+.cal-item.now{background:var(--brand-soft);border-color:var(--brand-ring)}
+.cal-time{font:600 12px/1.2 var(--font-mono);color:var(--brand-deep);min-width:52px}
+
+.org-tree{display:flex;flex-direction:column;align-items:center;padding:8px 4px}
+.org-node{background:var(--surface);border:1.5px solid var(--line-strong);border-radius:13px;padding:8px 13px;display:flex;align-items:center;gap:9px;box-shadow:var(--shadow-xs);min-width:160px}
+.org-node.head{background:#141311;color:#fff;border-color:#141311}
+.org-node.mgr{background:var(--brand-soft);border-color:var(--brand-ring)}
+.org-node.iim{background:var(--blue-soft);border-color:#BFDBFE}
+.org-node.me{border-color:var(--brand);box-shadow:0 0 0 3px rgba(124,58,237,.14)}
+.org-stem{width:2px;height:15px;background:var(--line-strong)}
+.org-branch{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;border-top:2px solid var(--line-strong);padding-top:12px}
+
+.week-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.day-col{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:84px;display:flex;flex-direction:column;gap:6px}
+.day-col.today{border-color:var(--brand);background:var(--brand-soft)}
+.day-head{font:700 11.5px/1 var(--font-mono);color:var(--muted);display:flex;justify-content:space-between}
+.shift-track{height:9px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);position:relative;min-width:130px;overflow:hidden}
+.shift-fill{position:absolute;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--ok),#34D399)}
+
+/* Relational Schema Pills */
+.schema-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
+.schema-box{background:var(--surface);border:1.5px solid var(--brand-ring);border-radius:12px;padding:8px 12px;font-size:12px}
+
+/* Slide-Over Drawer & Command Palette */
+.drawer-backdrop{position:fixed;inset:0;background:rgba(20,19,17,.36);backdrop-filter:blur(4px);z-index:45;opacity:0;pointer-events:none;transition:opacity .2s}
+.drawer-backdrop.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:12px;right:12px;bottom:12px;width:min(470px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--line-strong);border-radius:24px;box-shadow:var(--shadow-lg);z-index:50;display:flex;flex-direction:column;transform:translateX(108%);transition:transform .26s cubic-bezier(.16,1,.3,1);overflow:hidden}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper)}
+.drawer-body{padding:18px 20px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:16px}
+
+.cmd-backdrop{position:fixed;inset:0;background:rgba(20,19,17,.42);backdrop-filter:blur(5px);z-index:70;display:none;align-items:flex-start;justify-content:center;padding-top:11vh}
+.cmd-backdrop.open{display:flex}
+.cmd-box{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line-strong);border-radius:20px;box-shadow:var(--shadow-lg);overflow:hidden}
+.cmd-input-row{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cmd-input-row input{border:none;outline:none;flex:1;font-size:15px;background:transparent}
+.cmd-results{max-height:380px;overflow-y:auto;padding:8px}
+.cmd-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;width:100%;text-align:left}
+.cmd-item:hover{background:var(--brand-soft)}
+
+.toast-stack{position:fixed;right:20px;bottom:20px;z-index:80;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--ink);color:#fff;padding:12px 16px;border-radius:14px;font-size:13px;font-weight:500;box-shadow:var(--shadow-lg);border-left:4px solid var(--brand);animation:toastIn .2s ease}
+@keyframes toastIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+@media(max-width:960px){
+  :root{--sidebar-w:0px}
+  .shell{grid-template-columns:1fr;grid-template-rows:var(--topbar-h) auto 1fr}
+  .sidebar{grid-row:2;flex-direction:row;align-items:center;padding:8px 12px;border-right:none;border-bottom:1px solid var(--line);overflow-x:auto;gap:6px}
+  .brand-row,.nav-section-label,.pulse-box,.sidebar-foot{display:none}
+  .nav-list{flex-direction:row}
+  .nav-btn{white-space:nowrap;width:auto}
+  .wing.span-8,.wing.span-4{grid-column:span 12}
+  .roam-dock{left:50%;max-width:calc(100vw - 24px);overflow-x:auto}
+  .scope-chip,.search-trigger{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <div class="brand-row">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#141311"/>
+          <path d="M18 6.5L28 12.2V23.8L18 29.5L8 23.8V12.2L18 6.5Z" fill="#7C3AED" fill-opacity=".22" stroke="#A78BFA" stroke-width="1.6"/>
+          <path d="M18 6.5V18M18 18L28 12.2M18 18L8 12.2" stroke="#A78BFA" stroke-width="1.4" stroke-opacity=".7"/>
+          <circle cx="18" cy="14" r="2.6" fill="#FFFFFF"/>
+          <circle cx="18" cy="20.2" r="3.4" fill="#A78BFA"/>
+          <path d="M14.5 14L11.5 12M21.5 14L24.5 12M14.5 19.5L11 21.5M21.5 19.5L25 21.5" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">Ant<span>Box</span></div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:2px">Cloud HQ · IMS</div>
+        </div>
+      </div>
+      <span class="brand-badge">Live DB</span>
+    </div>
+
+    <div class="nav-section-label">Workspace</div>
+    <nav class="nav-list" id="navList"></nav>
+
+    <div class="pulse-box" id="sidebarPulse"></div>
+
+    <div class="sidebar-foot">
+      <button class="sync-pill" data-action="open-integrations">
+        <span style="display:flex;align-items:center;gap:7px">
+          <span class="live-dot"><i></i></span>
+          <span>HRMS &amp; Sheet DB</span>
+        </span>
+        <span class="mono" style="font-size:10.5px;color:var(--muted)">LIVE</span>
+      </button>
+      <button class="me-card" data-action="open-my-profile" id="meCard"></button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div class="top-left">
+      <div class="page-title" id="pageTitle">Virtual HQ Floor Map</div>
+      <div class="scope-chip" id="scopeChip"></div>
+    </div>
+    <div class="top-right">
+      <button class="search-trigger" data-action="open-cmd" aria-label="Search people, aliases, teams">
+        <span style="display:flex;align-items:center;gap:6px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          Name, alias, team...
+        </span>
+        <span class="kbd">⌘K</span>
+      </button>
+      <div class="role-wrap">
+        <label for="roleSelect">Persona</label>
+        <select id="roleSelect" class="role-select" aria-label="Switch dashboard role">
+          <option value="admin">AntBox Admin (Full HQ · 42)</option>
+          <option value="am">AntBox AM — Neha (Light &amp; Qapita)</option>
+          <option value="light_head">Light Head — Ron (All 8 Teams)</option>
+          <option value="light_csm">Light Mgr — Kristine (CSM &amp; L&amp;D)</option>
+          <option value="light_impl">Light Mgr — Rasmus (Implementation)</option>
+          <option value="qapita_mgr">Qapita Manager (Target · Single Team)</option>
+          <option value="intern_light">Intern — Piyush / Philips P (Light)</option>
+          <option value="intern_qapita">Intern — Arunima (Qapita Cohort 2)</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" data-action="open-new-ticket">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+        Ticket
+      </button>
+    </div>
+  </header>
+
+  <main class="viewport floor-mode" id="viewport"></main>
+</div>
+
+<div class="roam-dock" id="roamDock"></div>
+<div class="presence-pop" id="presencePop" role="tooltip"></div>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Inspector panel">
+  <div class="drawer-head">
+    <div id="drawerTitle" style="font:700 15.5px/1.2 var(--font-display)">Inspector</div>
+    <button class="btn btn-icon" data-action="close-drawer" aria-label="Close drawer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="cmd-backdrop" id="cmdBackdrop">
+  <div class="cmd-box" role="dialog" aria-label="Quick search">
+    <div class="cmd-input-row">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="cmdInput" placeholder="Search by real name, Light alias (e.g. Sydney, Philips P), team, IIM manager..." autocomplete="off">
+      <span class="kbd">ESC</span>
+    </div>
+    <div class="cmd-results" id="cmdResults"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  /* ============================================================================
+     RELATIONAL SHEET-BACKED DATABASE (candidates_table, clients_table, antbox_table)
+     Mapped directly from attached workbook (All teams, Light, Qapita, Kutlerri)
+     + uploaded Qapita Cohort 2 & Cohort 3 image!
+     ============================================================================ */
+  const LIGHT_RAW = [
+    ["Sydney","Shinjini Majumdar","CSM","Kristine","","Ron"],
+    ["Sasha","Smriti Rajgopal","CSM","Kristine","","Ron"],
+    ["Rosa","Rojalini Panda","CSM","Kristine","","Ron"],
+    ["Pablo","Piyus Pattanaik","CSM","Kristine","","Ron"],
+    ["Riley","Roshni Rai","CSM","Kristine","","Ron"],
+    ["Troy","Tanishq Choudhury","L&D / Knowledge Base","Kristine","","Ron"],
+    ["Scott","Sayantan Sahoo","L&D / Knowledge Base","Kristine","","Ron"],
+    ["Arlo","Aranya Dutta","L&D / Knowledge Base","Kristine","","Ron"],
+    ["Bianca","Bhavya V Shrivastav","L&D / Knowledge Base","Kristine","","Ron"],
+    ["Philips P","Piyush Pandey","Implementation","Rasmus","Habib Koubaa","Ron"],
+    ["Aaron A","Sheikh Asif Arhaan","Implementation","Rasmus","Riko Pattni","Ron"],
+    ["Sky D","Suhani Dwivedi","Implementation","Rasmus","Vlad Goga","Ron"],
+    ["Zac M","Md Zaid","Implementation","Rasmus","Ateeq Sheikh","Ron"],
+    ["Bree","Bhumika Sahu","Implementation","Rasmus","Montelle Henry Mcdonald","Ron"],
+    ["Suzie","Shruthi Pasupathy","Implementation","Rasmus","","Ron"],
+    ["Luca","Swetabh Suman","ACE (Agentic Customer Engineer)","Tom","","Ron"],
+    ["Hudson","Absar Ali","ACE (Agentic Customer Engineer)","Tom","","Ron"],
+    ["Kai","Udayaditya Prabhat","ACE (Agentic Customer Engineer)","Tom","","Ron"],
+    ["Steve","Mohammad Zeeshan Ahmad","ACE (Agentic Customer Engineer)","Tom","","Ron"],
+    ["Axel","Aayush Kumar Gupta","ACE (Agentic Customer Engineer)","Tom","","Ron"],
+    ["Chloe","Sidhi Tripathy","PEA (Partner Enablement Associate)","Laura","","Ron"],
+    ["Anthony Y","Ankur Yadav","Integration","Ryan","","Ron"],
+    ["Sia K","Sreeja Konar","Integration","Ryan","","Ron"],
+    ["Shawn S","Shourya Singh","Integration","Ryan","","Ron"],
+    ["Ronnie S","Raunit Singh","Integration","Ryan","","Ron"],
+    ["Berlin","Kunal Tripathi","Simulation","Amar","","Ron"],
+    ["Elliot","Sarthak Singh","Simulation","Amar","","Ron"],
+    ["Erwin","Bishesh Patnaik","Simulation","Amar","","Ron"],
+    ["Austin","Vitthal Krishna","Simulation","Amar","","Ron"],
+    ["Haze","Himangi Mahoto","OA (Operations Associate)","Fredrik","","Ron"],
+    ["Drew","Dhruv Mishra","OA (Operations Associate)","Fredrik","","Ron"]
+  ];
+
+  const QAPITA_RAW = [
+    ["Arunima Mukhopadhyay","arunima.mukhopadhyay@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
+    ["Devjoyti Jana","devjoyti.jana@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
+    ["Divyanshu Ojha","divyanshu.ojha@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
+    ["Payal Majumdar","payal.majumdar@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
+    ["Swagat Nayak","swagat.nayak@theantbox.com","Intern","Active","Cohort 2 — Ramped"],
+    ["Arkadeep Karmakar","arkadeep.karmakar@theantbox.com","Intern","Ramping","Cohort 3 — New"],
+    ["Saswat Mahapatra","saswat.mahapatra@theantbox.com","Intern","Ramping","Cohort 3 — New"],
+    ["Sudhansu Mohapatra","sudhansu.mohapatra@theantbox.com","Intern","Ramping","Cohort 3 — New"],
+    ["Soumya Rautray","soumya.rautray@theantbox.com","Intern","Not started","Cohort 3 — New"],
+    ["Monjita Sarkar","monjita.sarkar@theantbox.com","Intern","Not started","Cohort 3 — New"]
+  ];
+
+  function slugEmail(name) {
+    return name.toLowerCase().replace(/[^a-z\s]/g, "").trim().replace(/\s+/g, ".") + "@theantbox.com";
+  }
+
+  function createInitialState() {
+    // 1. Master candidates_table (every intern + AntBox bench candidate Natasha)
+    const candidates_table = [];
+    // 2. Client deployment tables (foreign-key mapped via candidateId)
+    const client_tables = { Light: [], Qapita: [], Kutlerri: [] };
+
+    // Add Natasha in candidates_table ONLY (unassigned AntBox candidate per user spec!)
+    candidates_table.push({
+      id: "cand-natasha", empId: "ABX-0001", name: "Natasha",
+      email: "natasha@theantbox.com", role: "Candidate (AntBox Pool)",
+      status: "in", clockIn: "09:00", clockOut: "", av: 11,
+      weeklyScore: null, monthlyScore: null, trend: null, actionItems: [], calendar: []
+    });
+
+    const sampleTasksByTeam = {
+      "CSM": ["Prepare QBR slide deck for enterprise accounts", "Follow up on 4 open onboarding tickets", "Log customer health notes in HubSpot"],
+      "L&D / Knowledge Base": ["Update Light Help Center workflows", "Draft Loom walkthrough for invoice rules", "Audit outdated KB articles"],
+      "Implementation": ["Configure multi-entity chart of accounts", "Validate ERP trial balance migration sheet", "Run UAT sign-off checklist with IIM Manager", "Document edge-case FX mapping rules"],
+      "ACE (Agentic Customer Engineer)": ["Tune agentic prompt guardrails for AP triage", "Benchmark 20 test cases on staging", "Review customer edge-case telemetry"],
+      "PEA (Partner Enablement Associate)": ["Update partner enablement playbook", "Track certification completions for 3 partners", "Prep co-marketing brief"],
+      "Integration": ["Test webhook payload retry logic", "Verify NetSuite sync schema diff", "Document OAuth token refresh flow"],
+      "Simulation": ["Run end-to-end sandbox demo data seed", "Validate multi-currency ledger simulation", "Clean up demo tenant presets"],
+      "OA (Operations Associate)": ["Reconcile weekly ops tracker", "Audit SLA turnaround times across pods", "Update vendor access checklist"]
+    };
+
+    const clockTimes = ["08:54","08:58","09:02","09:05","09:09","09:12","09:15","09:18","09:22","09:27","09:31"];
+
+    // Populate Light (31 interns) into BOTH candidates_table AND client_tables.Light
+    LIGHT_RAW.forEach(([alias, name, team, manager, iimManager, head], idx) => {
+      const id = "cand-l-" + (idx + 1);
+      const st = idx === 4 || idx === 17 ? "leave" : (idx === 14 || idx === 28 ? "out" : "in");
+      const baseTasks = sampleTasksByTeam[team] || sampleTasksByTeam["CSM"];
+      const doneCount = idx % 4 === 0 ? baseTasks.length : Math.max(1, baseTasks.length - 1);
+      const actionItems = baseTasks.map((text, ti) => ({
+        id: `${id}-t${ti}`, text, done: ti < doneCount, reviewed: ti === 0, tag: team.split(" ")[0]
+      }));
+      const daily = Math.round((doneCount / actionItems.length) * 100);
+      candidates_table.push({
+        id, empId: "ABX-L" + String(101 + idx), name, email: slugEmail(name), role: "Intern",
+        status: st, clockIn: st === "in" ? clockTimes[idx % clockTimes.length] : "", clockOut: st === "out" ? "18:10 (prev)" : "",
+        av: idx % 18, weeklyScore: Math.min(98, daily + 3), monthlyScore: Math.min(96, daily),
+        trend: [Math.max(60, daily - 10), Math.max(65, daily - 4), Math.min(100, daily + 2), daily],
+        actionItems,
+        calendar: [
+          { time: "10:00", end: "10:20", title: `Light ${team.split(" ")[0]} Daily Stand-up`, host: manager, meet: true },
+          { time: "14:30", end: "15:15", title: iimManager ? `Implementation Sync w/ ${iimManager}` : `${team.split(" ")[0]} Sprint Review`, host: iimManager || manager, meet: true, now: true },
+          { time: "17:00", end: "17:30", title: "AntBox Proof-of-Work Check-in", host: "Neha Kapoor", meet: true }
+        ]
+      });
+      client_tables.Light.push({
+        candidateId: id, alias, team, manager, iimManager, head
+      });
+    });
+
+    // Populate Qapita (10 interns — single team, single manager) into BOTH candidates_table AND client_tables.Qapita
+    QAPITA_RAW.forEach(([name, email, role, callingStatus, cohort], idx) => {
+      const id = "cand-q-" + (idx + 1);
+      const st = idx === 3 ? "leave" : (callingStatus === "Not started" && idx === 9 ? "out" : "in");
+      const isRamped = cohort.includes("Cohort 2");
+      const calls = callingStatus === "Not started" ? 0 : (isRamped ? 42 + ((idx * 3) % 10) : 28 + ((idx * 4) % 12));
+      const demos = callingStatus === "Not started" ? 0 : (isRamped ? 4 + (idx % 3) : 2 + (idx % 2));
+      const followups = callingStatus === "Not started" ? 0 : (isRamped ? 22 + ((idx * 3) % 9) : 15 + ((idx * 2) % 8));
+      const wk = callingStatus === "Not started" ? 0 : (isRamped ? 86 + (idx % 9) : 68 + (idx % 10));
+      candidates_table.push({
+        id, empId: "ABX-Q" + String(201 + idx), name, email, role,
+        status: st, clockIn: st === "in" ? clockTimes[(idx + 2) % clockTimes.length] : "", clockOut: st === "out" ? "Not clocked in" : "",
+        av: (idx + 6) % 18, weeklyScore: wk, monthlyScore: Math.max(0, wk - 2),
+        trend: callingStatus === "Not started" ? [0, 0, 0, 0] : [wk - 8, wk - 3, wk + 1, wk],
+        metrics: { calls, demos, followups },
+        calendar: [
+          { time: "09:30", end: "09:45", title: "Qapita Calling Pod Morning Blitz", host: "Qapita Manager", meet: true },
+          { time: "13:00", end: "13:30", title: "Cap-Table Discovery Call Review", host: "Qapita Manager", meet: true, now: true },
+          { time: "16:30", end: "17:00", title: "Daily Calling Metrics Sheet Sync", host: "Qapita Manager", meet: true }
+        ]
+      });
+      client_tables.Qapita.push({
+        candidateId: id, team: "Qapita Calling Team", manager: "Qapita Manager", iimManager: "", head: "Qapita Manager",
+        callingStatus, cohort
+      });
+    });
+
+    return {
+      role: "admin",
+      tab: "Floor",
+      floorFilter: "all",       // all | Light | Qapita | Kutlerri | lobby
+      statusFilter: "all",      // all | in | leave | out
+      searchQuery: "",
+      zoom: 1,
+      perfClient: "all",
+      perfTeam: "all",
+      perfPeriod: "daily",
+      dbTable: "all_teams",     // candidates_table | Light | Qapita | Kutlerri | antbox_table | all_teams
+      dbSearch: "",
+      antbox_table: [
+        { id: "abx-1", name: "AntBox Admin", role: "Admin (System Owner)", clientsManaged: ["Light","Qapita","Kutlerri"], email: "admin@theantbox.com", av: 12, status: "in" },
+        { id: "abx-2", name: "Neha Kapoor",  role: "Account Manager", clientsManaged: ["Light","Qapita"], email: "neha@theantbox.com", av: 13, status: "in" },
+        { id: "abx-3", name: "Rahul Sharma", role: "Account Manager", clientsManaged: ["Kutlerri"], email: "rahul@theantbox.com", av: 14, status: "in" }
+      ],
+      clients_meta: {
+        Light: {
+          id: "Light", name: "Light", model: "Task-based", am: "Neha Kapoor", head: "Ron",
+          industry: "AI Finance & ERP",
+          teamOrder: [
+            { name: "CSM", manager: "Kristine", seats: 6 },
+            { name: "L&D / Knowledge Base", manager: "Kristine", seats: 5 },
+            { name: "Implementation", manager: "Rasmus", seats: 7 },
+            { name: "ACE (Agentic Customer Engineer)", manager: "Tom", seats: 6 },
+            { name: "PEA (Partner Enablement Associate)", manager: "Laura", seats: 2 },
+            { name: "Integration", manager: "Ryan", seats: 5 },
+            { name: "Simulation", manager: "Amar", seats: 5 },
+            { name: "OA (Operations Associate)", manager: "Fredrik", seats: 3 }
+          ]
+        },
+        Qapita: {
+          id: "Qapita", name: "Qapita", model: "Target-based", am: "Neha Kapoor", head: "Qapita Manager",
+          industry: "Equity & Cap-Table SaaS · Single Team / Single Manager",
+          sheetLastSync: "Today, 09:00 AM",
+          metricsSpec: [
+            { key: "calls", label: "Calls", target: 50, weight: 0.4 },
+            { key: "demos", label: "Demos Booked", target: 5, weight: 0.35 },
+            { key: "followups", label: "Follow-ups", target: 30, weight: 0.25 }
+          ],
+          teamOrder: [
+            { name: "Qapita Calling Team", manager: "Qapita Manager", seats: 12 }
+          ]
+        },
+        Kutlerri: {
+          id: "Kutlerri", name: "Kutlerri", model: "Internal Review", am: "Rahul Sharma", head: "Kutlerri Head",
+          industry: "No IMS Score · Leave via HRMS · Tools Internal",
+          teamOrder: [
+            { name: "Kutlerri Launch Pod", manager: "Kutlerri Manager", seats: 3 }
+          ]
+        }
+      },
+      candidates_table,
+      client_tables,
+      leaves: [
+        { id: "lv1", candidateId: "cand-l-5", dates: "22–23 Dec", dayIdx: [0, 1], reason: "University Semester Exams", status: "Approved", managerChecked: true, decidedBy: "Neha Kapoor" },
+        { id: "lv2", candidateId: "cand-l-10", dates: "26 Dec", dayIdx: [4], reason: "Family travel", status: "Pending", managerChecked: false, decidedBy: "" },
+        { id: "lv3", candidateId: "cand-l-18", dates: "22 Dec", dayIdx: [0], reason: "Medical appointment", status: "Approved", managerChecked: true, decidedBy: "Neha Kapoor" },
+        { id: "lv4", candidateId: "cand-q-4", dates: "22–23 Dec", dayIdx: [0, 1], reason: "Family function", status: "Approved", managerChecked: true, decidedBy: "Qapita Manager" },
+        { id: "lv5", candidateId: "cand-q-1", dates: "25 Dec", dayIdx: [3], reason: "Personal leave", status: "Pending", managerChecked: false, decidedBy: "" }
+      ],
+      tickets: [
+        {
+          id: "TK-501", type: "Tool access", subject: "Light Staging Sandbox + Linear access for Philips P (Piyush Pandey)",
+          by: "Rasmus", to: "Neha Kapoor", client: "Light", status: "Open", priority: "High", created: "Today, 09:40",
+          log: [{ at: "09:40", by: "Rasmus", msg: "Philips P (Piyush Pandey) asked for staging sandbox credentials for Habib Koubaa's ERP implementation client. Please provision." }]
+        },
+        {
+          id: "TK-502", type: "Tool access", subject: "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)",
+          by: "Kristine", to: "Neha Kapoor", client: "Light", status: "Open", priority: "High", created: "Today, 09:20",
+          log: [{ at: "09:20", by: "Kristine", msg: "Sydney needs a HubSpot seat to log CSM QBR notes. Requesting AntBox AM provisioning." }]
+        },
+        {
+          id: "TK-503", type: "New candidate", subject: "Start dialer onboarding for Cohort 3 (Soumya & Monjita)",
+          by: "Qapita Manager", to: "Neha Kapoor", client: "Qapita", status: "Open", priority: "High", created: "Today, 09:05",
+          log: [{ at: "09:05", by: "Qapita Manager", msg: "Soumya Rautray & Monjita Sarkar are marked 'Not started' — please activate calling IDs." }]
+        },
+        {
+          id: "TK-504", type: "General", subject: "Confirm Kutlerri first cohort deployment from AntBox bench",
+          by: "AntBox Admin", to: "Rahul Sharma", client: "Kutlerri", status: "Forwarded", priority: "Normal", created: "Yesterday",
+          log: [{ at: "Yesterday", by: "AntBox Admin", msg: "Kutlerri table is ready in DB (internal review, HRMS leave sync, internal tools). Confirm whether Natasha deploys here." }]
+        }
+      ],
+      hrmsLog: [
+        { id: "EVT-9914", time: "09:31", dir: "people.theantbox.com → IMS", msg: "Dhruv Mishra (Drew · ABX-L131) clocked in on people.theantbox.com" },
+        { id: "EVT-9912", time: "09:18", dir: "people.theantbox.com → IMS", msg: "Arunima Mukhopadhyay (ABX-Q201) clocked in on people.theantbox.com" },
+        { id: "EVT-9910", time: "09:05", dir: "people.theantbox.com → IMS", msg: "Piyush Pandey (Philips P · ABX-L110) clocked in on people.theantbox.com" },
+        { id: "EVT-9908", time: "08:54", dir: "HRMS Periodic Poll", msg: "Shinjini Majumdar (Sydney · ABX-L101) synced · matched by Emp ID" }
+      ],
+      ticketSeq: 505,
+      evtSeq: 9915
+    };
+  }
+
+  let S = createInitialState();
+
+  /* ======================== RELATIONAL JOIN HELPERS ======================== */
+  function getDeployment(candidateId) {
+    for (const clientId of Object.keys(S.client_tables)) {
+      const row = S.client_tables[clientId].find(r => r.candidateId === candidateId);
+      if (row) return { client: clientId, ...row };
+    }
+    return null;
+  }
+
+  function getCandidateJoined(candidateId) {
+    const base = S.candidates_table.find(c => c.id === candidateId);
+    if (!base) return null;
+    const dep = getDeployment(candidateId);
+    return {
+      ...base,
+      client: dep ? dep.client : null,
+      alias: dep?.alias || "",
+      team: dep?.team || "AntBox Bench Pool",
+      manager: dep?.manager || "AntBox Admin",
+      iimManager: dep?.iimManager || "",
+      head: dep?.head || "",
+      callingStatus: dep?.callingStatus || "",
+      cohort: dep?.cohort || ""
+    };
+  }
+
+  function allJoinedCandidates() {
+    return S.candidates_table.map(c => getCandidateJoined(c.id));
+  }
+
+  function deployedCandidates() {
+    return allJoinedCandidates().filter(c => c.client !== null);
+  }
+
+  function unassignedCandidates() {
+    return allJoinedCandidates().filter(c => c.client === null);
+  }
+
+  /* ======================== ROLES & ACCESS CONTROL ======================== */
+  const ROLES = {
+    admin:         { name: "AntBox Admin", label: "AntBox Admin (Full HQ)", dashboard: "AntBox", av: 12, scope: "All 3 clients (Light, Qapita, Kutlerri) + Sheet DB", tabs: ["Floor","Health","Sheet DB","Performance","Attendance","Leave","Tickets"] },
+    am:            { name: "Neha Kapoor",  label: "AntBox AM · Light & Qapita", dashboard: "AntBox", av: 13, scope: "Light & Qapita in full · Kutlerri summary only", tabs: ["Floor","Health","Sheet DB","Performance","Attendance","Leave","Tickets"] },
+    light_head:    { name: "Ron",          label: "Light Head · All 8 Teams", dashboard: "Client", av: 15, client: "Light", teams: "ALL", scope: "All 31 Light interns across 8 teams", tabs: ["Floor","Performance","Attendance","Leave","Tickets"] },
+    light_csm:     { name: "Kristine",     label: "Light Manager · CSM & L&D", dashboard: "Client", av: 16, client: "Light", teams: ["CSM","L&D / Knowledge Base"], scope: "CSM & L&D (9) in full · Other 6 Light teams summary", tabs: ["Floor","Performance","Attendance","Leave","Tickets"] },
+    light_impl:    { name: "Rasmus",       label: "Light Manager · Implementation", dashboard: "Client", av: 17, client: "Light", teams: ["Implementation"], scope: "Implementation (6 + IIM Mgrs) in full · Others summary", tabs: ["Floor","Performance","Attendance","Leave","Tickets"] },
+    qapita_mgr:    { name: "Qapita Manager", label: "Qapita Manager · Single Team", dashboard: "Client", av: 18, client: "Qapita", teams: "ALL", scope: "All 10 Qapita interns · Metrics sheet & direct leave", tabs: ["Floor","Performance","Attendance","Leave","Tickets"] },
+    intern_light:  { name: "Piyush Pandey", label: "Intern · Light Implementation (Philips P)", dashboard: "Candidate", av: 9, candidateId: "cand-l-10", client: "Light", teams: ["Implementation"], scope: "My Day, Action Items & Implementation Team (No Tickets)", tabs: ["My day","Floor","Leave"] },
+    intern_qapita: { name: "Arunima Mukhopadhyay", label: "Intern · Qapita Cohort 2", dashboard: "Candidate", av: 6, candidateId: "cand-q-1", client: "Qapita", teams: "ALL", scope: "My Day, Target KPIs & Qapita Team (No Tickets)", tabs: ["My day","Floor","Leave"] }
+  };
+
+  const curRole = () => ROLES[S.role];
+  const meName = () => curRole().name;
+
+  function canSeeClient(cid) {
+    return curRole().dashboard === "AntBox" ? true : curRole().client === cid;
+  }
+
+  function canSeeFull(c) {
+    if (!c.client) return curRole().dashboard === "AntBox";
+    if (S.role === "admin") return true;
+    if (S.role === "am") return S.clients_meta[c.client].am === "Neha Kapoor";
+    const r = curRole();
+    if (r.client !== c.client) return false;
+    if (r.teams === "ALL") return true;
+    return Array.isArray(r.teams) && r.teams.includes(c.team);
+  }
+
+  function visibleDeployed() { return deployedCandidates().filter(c => canSeeClient(c.client)); }
+  function fullDeployed() { return deployedCandidates().filter(c => canSeeFull(c)); }
+
+  // Per IMS Requirements #5 & #9: Ticket "Send to" lists AntBox team and client managers ONLY (not interns)
+  function ticketRecipients() {
+    const mgrs = ["Ron","Kristine","Rasmus","Tom","Laura","Ryan","Amar","Fredrik","Qapita Manager","Kutlerri Manager","Habib Koubaa","Riko Pattni","Vlad Goga","Ateeq Sheikh","Montelle Henry Mcdonald"];
+    return [...S.antbox_table.map(a => a.name), ...mgrs];
+  }
+
+  /* ======================== SCORING ENGINE ======================== */
+  function calcDailyScore(c) {
+    if (!c.client) return null;
+    const cl = S.clients_meta[c.client];
+    if (cl.model === "Internal Review") return null;
+    if (cl.model === "Task-based") {
+      if (!c.actionItems || !c.actionItems.length) return 0;
+      return Math.round((c.actionItems.filter(x => x.done).length / c.actionItems.length) * 100);
+    }
+    if (cl.model === "Target-based") {
+      if (c.callingStatus === "Not started") return 0;
+      const weighted = cl.metricsSpec.reduce((acc, m) => acc + Math.min(1, ((c.metrics?.[m.key]) || 0) / m.target) * m.weight, 0);
+      return Math.round(weighted * 100);
+    }
+    return null;
+  }
+
+  function getScore(c, period = "daily") {
+    const d = calcDailyScore(c);
+    if (d == null) return null;
+    if (period === "weekly") return Math.round(((c.weeklyScore ?? d) * 0.75) + (d * 0.25));
+    if (period === "monthly") return Math.round(((c.monthlyScore ?? d) * 0.85) + (d * 0.15));
+    return d;
+  }
+  const scoreClass = v => v == null ? "" : v >= 85 ? "ok" : v >= 65 ? "" : "danger";
+
+  /* ======================== ICONS & AVATARS ======================== */
+  const ICONS = {
+    Floor: '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z"/><path d="M9 21V12h6v9"/>',
+    Health: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    "Sheet DB": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
+    Performance: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+    Attendance: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    Leave: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+    Tickets: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2 2 0 0 0 0 3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2 2 0 0 0 0-3V8Z"/><path d="M13 6v12" stroke-dasharray="2 3"/>',
+    "My day": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
+  };
+  const iconSvg = (path, size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+  function avatarSvg(seed = 0) {
+    const bgs = ["#EDE9FE","#FEF3C7","#D1FAE5","#DBEAFE","#FCE7F3","#FFEDD5","#E0E7FF","#CCFBF1","#FEE2E2","#F3E8FF","#E0F2FE","#FEF9C3","#141311","#F3E8FF","#DBEAFE","#E0F2FE","#FCE7F3","#FEF3C7","#E2E8F0"];
+    const skins = ["#D99B72","#E8B48A","#C48358","#F0C39E","#B6764C","#E2A97E"];
+    const shirts = ["#7C3AED","#141311","#0F766E","#2563EB","#B45309","#BE185D","#4338CA","#15803D","#334155"];
+    const hairs = ["#1C1917","#292524","#3B2314","#1E1B4B","#44403C"];
+    const i = Math.abs(seed);
+    const hairPath = [
+      `M15 24c0-9 5-13 13-13s13 4 13 13c-3-4-7-6-13-6s-10 2-13 6Z`,
+      `M14 31c-1-13 4-20 14-20s15 7 14 20c-2-7-6-11-14-12-8 1-12 5-14 12Z`,
+      `M16 22c1-8 5-12 12-12 7 0 11 4 12 12-4-3-8-4-12-4s-8 1-12 4Z`,
+      `M15 27c-1-10 4-16 13-16s14 6 13 16c-3-6-7-8-13-8s-10 2-13 8Z`
+    ][i % 4];
+    const glasses = (i % 5 === 1 || i % 7 === 0)
+      ? `<g stroke="#1C1917" stroke-width="1.6" fill="none"><circle cx="23.5" cy="25.5" r="3.4"/><circle cx="32.5" cy="25.5" r="3.4"/><path d="M26.9 25.5h2.2"/></g>` : "";
+    return `<svg viewBox="0 0 56 56" aria-hidden="true">
+      <rect width="56" height="56" rx="28" fill="${bgs[i % bgs.length]}"/>
+      <path d="M10 56c2-13 9-18 18-18s16 5 18 18Z" fill="${shirts[(i * 2) % shirts.length]}"/>
+      <path d="M24 34h8v7a4 4 0 0 1-8 0v-7Z" fill="${skins[i % skins.length]}"/>
+      <circle cx="28" cy="25" r="11.5" fill="${skins[i % skins.length]}"/>
+      <path d="${hairPath}" fill="${hairs[i % hairs.length]}"/>
+      <circle cx="23.8" cy="25.5" r="1.4" fill="#1C1917"/>
+      <circle cx="32.2" cy="25.5" r="1.4" fill="#1C1917"/>
+      <path d="M24.5 30.2c2 1.8 5 1.8 7 0" stroke="#1C1917" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+      ${glasses}
+    </svg>`;
+  }
+
+  const plantSvg = () => `<svg class="plant-decor" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="9" fill="#E8E1D3" stroke="#CFC7B6" stroke-width="1.2"/><ellipse cx="18" cy="10" rx="4" ry="7" fill="#34D399" fill-opacity=".65"/><ellipse cx="26" cy="18" rx="7" ry="4" fill="#10B981" fill-opacity=".6"/><ellipse cx="18" cy="26" rx="4" ry="7" fill="#059669" fill-opacity=".55"/><ellipse cx="10" cy="18" rx="7" ry="4" fill="#34D399" fill-opacity=".6"/><circle cx="18" cy="18" r="3.2" fill="#047857"/></svg>`;
+
+  function ringSvg(pct, size = 76, color = "var(--brand)") {
+    const r = (size - 12) / 2, c = 2 * Math.PI * r, dash = pct == null ? 0 : (pct / 100) * c;
+    return `<div class="ring-wrap" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${dash} ${c}"/></svg><div class="ring-label tnum">${pct == null ? "—" : pct + "%"}</div></div>`;
+  }
+
+  function sparklineSvg(arr, w = 96, h = 26) {
+    if (!arr || !arr.length) return `<span class="mono" style="font-size:11px;color:var(--subtle)">Pending</span>`;
+    const pts = arr.map((v, i) => `${(6 + (i / (arr.length - 1)) * (w - 12)).toFixed(1)},${(h - 5 - (Math.max(0, Math.min(100, v)) / 100) * (h - 10)).toFixed(1)}`).join(" ");
+    const last = arr[arr.length - 1], col = last >= 85 ? "#10B981" : last >= 65 ? "#7C3AED" : "#EF4444";
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/>${arr.map((v, i) => `<circle cx="${(6 + (i / (arr.length - 1)) * (w - 12)).toFixed(1)}" cy="${(h - 5 - (Math.max(0, Math.min(100, v)) / 100) * (h - 10)).toFixed(1)}" r="${i===arr.length-1?3:1.8}" fill="${col}"/>`).join("")}</svg>`;
+  }
+
+  /* ======================== TICKET & LEAVE FILTERS ======================== */
+  function visibleTickets() {
+    const me = meName();
+    return S.tickets.filter(t => {
+      if (S.role === "admin") return true;
+      if (S.role === "am") return t.by === me || t.to === me || (t.client && S.clients_meta[t.client]?.am === me);
+      if (S.role === "light_head") return t.client === "Light";
+      return t.by === me || t.to === me || t.log.some(l => l.by === me);
+    });
+  }
+  function visibleLeaves() {
+    const r = curRole();
+    return S.leaves.filter(lv => {
+      const c = getCandidateJoined(lv.candidateId);
+      if (!c) return false;
+      return r.dashboard === "Candidate" ? c.id === r.candidateId : canSeeFull(c);
+    });
+  }
+  function canApproveLeave(lv) {
+    if (lv.status !== "Pending") return false;
+    const c = getCandidateJoined(lv.candidateId);
+    if (!c || !c.client) return false;
+    const model = S.clients_meta[c.client].model;
+    if (S.role === "admin") return true;
+    if (S.role === "am" && model === "Task-based" && S.clients_meta[c.client].am === "Neha Kapoor") return true;
+    if (S.role === "qapita_mgr" && model === "Target-based") return true;
+    return false;
+  }
+
+  /* ======================== SHELL RENDER ======================== */
+  function renderShell() {
+    const r = curRole();
+    if (!r.tabs.includes(S.tab)) S.tab = r.tabs[0];
+    $("#roleSelect").value = S.role;
+
+    const openTkCount = visibleTickets().filter(t => t.status !== "Resolved").length;
+    const pendingLvCount = visibleLeaves().filter(l => canApproveLeave(l)).length;
+    const vis = visibleDeployed(), active = vis.filter(c => c.status === "in");
+
+    $("#navList").innerHTML = r.tabs.map(t => {
+      let badge = "";
+      if (t === "Tickets" && openTkCount) badge = `<span class="nav-pill alert">${openTkCount}</span>`;
+      if (t === "Leave" && pendingLvCount) badge = `<span class="nav-pill">${pendingLvCount}</span>`;
+      if (t === "Floor") badge = `<span class="nav-pill">${active.length} in</span>`;
+      if (t === "Sheet DB") badge = `<span class="nav-pill">${S.candidates_table.length}</span>`;
+      return `<button class="nav-btn ${S.tab === t ? "active" : ""}" data-tab="${t}">${iconSvg(ICONS[t] || ICONS.Floor)}<span>${t}</span>${badge}</button>`;
+    }).join("");
+
+    $("#sidebarPulse").innerHTML = `
+      <div class="pulse-head"><span>Active on Floor</span><span class="live-dot"><i></i>${active.length}/${vis.length}</span></div>
+      <div class="pulse-avatars">
+        ${vis.slice(0, 10).map(c => `<button class="mini-av ${c.status}" data-open-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " ("+esc(c.alias)+")" : ""}">${avatarSvg(c.av)}</button>`).join("")}
+        ${vis.length > 10 ? `<span class="mono" style="font-size:11px;color:var(--muted);padding-left:4px">+${vis.length - 10}</span>` : ""}
+      </div>`;
+
+    $("#meCard").innerHTML = `<div class="mini-av in" style="width:34px;height:34px;flex:none">${avatarSvg(r.av)}</div><div class="me-meta"><div class="me-name">${esc(r.name)}</div><div class="me-role">${esc(r.dashboard)} Dashboard</div></div><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>`;
+
+    const titles = {
+      Floor: "Virtual HQ Floor Map",
+      Health: "Client Health & POCs",
+      "Sheet DB": "Relational Sheet DB Explorer",
+      Performance: "Candidate Performance",
+      Attendance: "HRMS Attendance Ledger",
+      Leave: "Leave Management",
+      Tickets: "Tickets & Tool Access",
+      "My day": `Good evening, ${r.name.split(" ")[0]}`
+    };
+    $("#pageTitle").textContent = titles[S.tab] || S.tab;
+    $("#scopeChip").innerHTML = `<b>${r.dashboard}</b> · ${esc(r.scope)}`;
+    // Per IMS Requirements #5 & #9: Interns do not see or raise tickets
+    const topTkBtn = document.querySelector(".topbar [data-action='open-new-ticket']");
+    if (topTkBtn) topTkBtn.style.display = r.dashboard === "Candidate" ? "none" : "inline-flex";
+
+    const vp = $("#viewport");
+    vp.className = "viewport " + (S.tab === "Floor" ? "floor-mode" : "page-mode");
+    vp.innerHTML = ({
+      Floor: renderFloorView,
+      Health: renderHealthView,
+      "Sheet DB": renderSheetDbView,
+      Performance: renderPerformanceView,
+      Attendance: renderAttendanceView,
+      Leave: renderLeaveView,
+      Tickets: renderTicketsView,
+      "My day": renderMyDayView
+    })[S.tab]();
+
+    const dock = $("#roamDock");
+    if (S.tab === "Floor") {
+      dock.style.display = "flex";
+      const myCand = curRole().candidateId ? getCandidateJoined(curRole().candidateId) : null;
+      dock.innerHTML = `
+        <button class="btn btn-sm" data-action="open-my-profile" style="padding:4px 10px 4px 4px">
+          <span class="mini-av in" style="width:26px;height:26px">${avatarSvg(r.av)}</span>
+          <span>${esc(r.name === "AntBox Admin" ? "Admin" : r.name.split(" ")[0])}</span>
+        </button>
+        <div class="dock-divider"></div>
+        ${myCand ? `<span class="badge ${myCand.status === "in" ? "badge-ok" : "badge-neutral"}">${myCand.status === "in" ? "● HRMS Clocked In · " + myCand.clockIn : "HRMS: Clocked Out"}</span>` : `<span class="badge badge-ok tnum">● ${active.length} Clocked In</span><span class="badge badge-warn tnum">${vis.filter(c => c.status === "leave").length} On Leave</span>`}
+        <div class="dock-divider"></div>
+        <div class="zoom-pill"><button data-action="zoom-out">−</button><span>${Math.round(S.zoom * 100)}%</span><button data-action="zoom-in">+</button></div>
+        ${r.dashboard !== "Candidate" ? `<button class="btn btn-sm btn-primary" data-action="open-new-ticket">+ Raise Ticket</button>` : `<span style="font-size:11.5px;color:var(--muted);padding:0 6px">HRMS View-Only</span>`}`;
+    } else dock.style.display = "none";
+  }
+
+  /* ======================== VIEW 1: ROAM VIRTUAL HQ FLOOR MAP ======================== */
+  function renderFloorView() {
+    const r = curRole();
+    const visibleClientIds = Object.keys(S.clients_meta).filter(cid => canSeeClient(cid));
+    const q = S.searchQuery.trim().toLowerCase();
+
+    const wingTabs = [
+      { id: "all", label: `All Wings (${visibleDeployed().length})` },
+      ...visibleClientIds.map(id => ({ id, label: `${id} (${S.client_tables[id].length})` })),
+      ...(r.dashboard === "AntBox" ? [{ id: "lobby", label: `AntBox HQ & Pool (${unassignedCandidates().length})` }] : [])
+    ];
+    if (!wingTabs.some(w => w.id === S.floorFilter)) S.floorFilter = "all";
+
+    const renderDesk = (c) => {
+      const full = canSeeFull(c);
+      const sc = full ? getScore(c, "daily") : null;
+      const statusMatch = S.statusFilter === "all" || c.status === S.statusFilter;
+      const hay = `${c.name} ${c.alias} ${c.team} ${c.manager} ${c.iimManager} ${c.cohort} ${c.callingStatus}`.toLowerCase();
+      const textMatch = !q || hay.includes(q);
+      const dimmed = !statusMatch || !textMatch;
+      const highlighted = q && textMatch;
+      const pillCls = sc == null ? "" : sc >= 85 ? "good" : sc >= 65 ? "mid" : "low";
+      const shortName = c.name.split(" ")[0] + (c.name.split(" ")[1] ? " " + c.name.split(" ")[1][0] + "." : "");
+
+      return `<button class="desk-spot ${dimmed ? "dimmed" : ""} ${highlighted ? "match" : ""}" data-open-candidate="${c.id}" data-hover-candidate="${c.id}">
+        <div class="desk-surface"></div>
+        <div class="desk-avatar-wrap ${full ? c.status : "out"}">
+          ${avatarSvg(c.av)}
+          ${full && sc != null ? `<span class="desk-score-pill ${pillCls}">${sc}%</span>` : ""}
+          ${full ? `<span class="desk-status-badge ${c.status}"></span>` : ""}
+        </div>
+        ${c.alias ? `<div class="desk-alias">${esc(c.alias)}</div>` : ""}
+        <div class="desk-name">${esc(shortName)}</div>
+        <div class="desk-meta">${full ? (c.callingStatus === "Not started" ? "Not started" : c.status === "in" ? c.clockIn : c.status === "leave" ? "On leave" : "Out") : "Summary"}</div>
+      </button>`;
+    };
+
+    const renderLightWing = () => {
+      const cl = S.clients_meta.Light;
+      const members = deployedCandidates().filter(c => c.client === "Light");
+      const inCount = members.filter(c => c.status === "in").length;
+      return `<section class="wing">
+        <div class="wing-head">
+          <div>
+            <div class="wing-title">
+              <span>Light</span>
+              <span class="badge badge-brand">Task-based</span>
+              <span class="badge badge-neutral">8 Teams · 31 Interns</span>
+            </div>
+            <div class="wing-sub">
+              <span>Head: <b>${esc(cl.head)}</b></span><span>·</span>
+              <span>AntBox AM: <b>${esc(cl.am)}</b></span><span>·</span>
+              <span>Mapped from <span class="mono">Light</span> table (Alias, Team, Manager, IIM Manager, Head)</span>
+            </div>
+          </div>
+          <div class="wing-stats">
+            <span class="badge badge-ok tnum">${inCount}/${members.length} Active</span>
+            ${r.dashboard !== "Candidate" ? `<button class="btn btn-sm" data-action="jump-perf" data-client="Light">View Scores →</button>` : ""}
+          </div>
+        </div>
+        <div class="capsule-row">
+          ${cl.teamOrder.map(team => {
+            const tm = members.filter(c => c.team === team.name);
+            const hasFull = tm.some(c => canSeeFull(c));
+            const iimCount = tm.filter(c => c.iimManager).length;
+            return `<div class="capsule ${!hasFull ? "capsule-restricted" : ""}">
+              ${plantSvg()}
+              <div class="capsule-head">
+                <div>
+                  <div class="capsule-name">
+                    <span>${esc(team.name)}</span>
+                    ${!hasFull ? `<span class="badge badge-neutral" style="font-size:10px;padding:2px 6px">Summary</span>` : ""}
+                  </div>
+                  <div class="capsule-mgr">Manager: <b>${esc(team.manager)}</b>${iimCount ? ` · ${iimCount} IIM Mgrs` : ""}</div>
+                </div>
+                <span class="mono" style="font-size:11px;color:var(--muted)">${tm.length} in pod</span>
+              </div>
+              <div class="desk-floor">
+                ${tm.map(renderDesk).join("")}
+                ${r.dashboard !== "Candidate" && hasFull ? `<button class="empty-seat" data-action="request-seat" data-client="Light" data-team="${esc(team.name)}" title="Request or deploy intern to ${esc(team.name)}"><span class="empty-circle">+</span><span style="font-size:10.5px;font-weight:600">Open Seat</span></button>` : ""}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      </section>`;
+    };
+
+    const renderQapitaWing = () => {
+      const cl = S.clients_meta.Qapita;
+      const members = deployedCandidates().filter(c => c.client === "Qapita");
+      const inCount = members.filter(c => c.status === "in").length;
+      const c2 = members.filter(c => c.cohort.includes("Cohort 2"));
+      const c3 = members.filter(c => !c.cohort.includes("Cohort 2"));
+      const wide = visibleClientIds.length === 1 || S.floorFilter === "Qapita";
+      return `<section class="wing ${wide ? "" : "span-8"}">
+        <div class="wing-head">
+          <div>
+            <div class="wing-title">
+              <span>Qapita</span>
+              <span class="badge badge-blue">Target-based</span>
+              <span class="badge badge-neutral">Single Team · Single Manager</span>
+            </div>
+            <div class="wing-sub">
+              <span>Manager: <b>Qapita Manager</b></span><span>·</span>
+              <span>AntBox AM: <b>${esc(cl.am)}</b></span><span>·</span>
+              <span class="mono" style="font-size:11px;color:var(--blue-ink)">${members.length} interns · Metrics Sheet Synced</span>
+            </div>
+          </div>
+          <div class="wing-stats">
+            <span class="badge badge-ok tnum">${inCount}/${members.length} Active</span>
+            ${r.dashboard !== "Candidate" ? `<button class="btn btn-sm" data-action="jump-perf" data-client="Qapita">Metrics Sheet →</button>` : ""}
+          </div>
+        </div>
+        <div class="capsule-row">
+          <div class="capsule">
+            ${plantSvg()}
+            <div class="capsule-head">
+              <div><div class="capsule-name">Cohort 2 — Ramped Interns</div><div class="capsule-mgr">Single Team · Reports to Qapita Manager</div></div>
+              <span class="badge badge-ok">${c2.length} Active</span>
+            </div>
+            <div class="desk-floor">${c2.map(renderDesk).join("")}</div>
+          </div>
+          <div class="capsule">
+            ${plantSvg()}
+            <div class="capsule-head">
+              <div><div class="capsule-name">Cohort 3 — New &amp; Onboarding</div><div class="capsule-mgr">3 Ramping · 2 Not started (Soumya, Monjita)</div></div>
+              <span class="badge badge-warn">${c3.length} Interns</span>
+            </div>
+            <div class="desk-floor">
+              ${c3.map(renderDesk).join("")}
+              ${r.dashboard !== "Candidate" ? `<button class="empty-seat" data-action="request-seat" data-client="Qapita" data-team="Qapita Calling Team"><span class="empty-circle">+</span><span style="font-size:10.5px;font-weight:600">Add Seat</span></button>` : ""}
+            </div>
+          </div>
+        </div>
+      </section>`;
+    };
+
+    const renderKutlerriWing = () => {
+      const cl = S.clients_meta.Kutlerri;
+      const members = deployedCandidates().filter(c => c.client === "Kutlerri");
+      const isAmRestricted = S.role === "am" && cl.am !== "Neha Kapoor";
+      const wide = visibleClientIds.length === 1 || S.floorFilter === "Kutlerri";
+      return `<section class="wing ${wide ? "" : "span-4"} tbd-wing">
+        <div class="wing-head">
+          <div>
+            <div class="wing-title">
+              <span>Kutlerri</span>
+              <span class="badge badge-neutral">Internal Review</span>
+              ${isAmRestricted ? `<span class="badge badge-neutral">Summary</span>` : ""}
+            </div>
+            <div class="wing-sub"><span>AntBox AM: <b>${esc(cl.am)}</b></span><span>·</span><span>No IMS Score · Leave via HRMS · Tools Internal</span></div>
+          </div>
+          <span class="badge badge-neutral tnum">${members.length} Deployed</span>
+        </div>
+        <div class="capsule" style="flex:1">
+          <div class="capsule-head">
+            <div><div class="capsule-name">Kutlerri Launch Pod</div><div class="capsule-mgr">Manager: Kutlerri Manager · Ready for deployment</div></div>
+          </div>
+          <div class="desk-floor">
+            ${members.map(renderDesk).join("")}
+            <button class="empty-seat" data-action="open-deploy-bench" data-client="Kutlerri" title="Deploy an AntBox bench candidate (e.g., Natasha) to Kutlerri">
+              <span class="empty-circle">+</span>
+              <span style="font-size:10.5px;font-weight:600">Deploy Bench</span>
+            </button>
+            <button class="empty-seat" data-action="request-seat" data-client="Kutlerri" data-team="Kutlerri Launch Pod">
+              <span class="empty-circle">+</span>
+              <span style="font-size:10.5px;font-weight:600">Request New</span>
+            </button>
+          </div>
+        </div>
+        <div style="background:rgba(255,255,255,.8);border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:11.5px;color:var(--muted)">
+          <b>Kutlerri rules:</b> Performance reviewed internally (no IMS score). Leave: email manager → apply on <a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand-deep);font-weight:600">people.theantbox.com</a> → HR confirms → shown in IMS. Tool access handled internally.
+        </div>
+      </section>`;
+    };
+
+    const renderLobbyWing = () => {
+      const bench = unassignedCandidates();
+      return `<section class="wing lobby-wing">
+        <div class="wing-head">
+          <div>
+            <div class="wing-title"><span>AntBox HQ &amp; Candidate Bench Pool</span><span class="badge badge-brand">antbox_table + candidates_table</span></div>
+            <div class="wing-sub">Admins, Account Managers, and unassigned AntBox candidates (listed in <span class="mono">candidates_table</span> before client deployment)</div>
+          </div>
+          <button class="btn btn-sm btn-primary" data-tab="Sheet DB">Inspect Sheet DB →</button>
+        </div>
+        <div class="capsule-row">
+          <div class="capsule">
+            ${plantSvg()}
+            <div class="capsule-head"><div><div class="capsule-name">AntBox Core Team (<span class="mono">antbox_table</span>)</div><div class="capsule-mgr">System Admin &amp; Client Account Managers</div></div><span class="badge badge-ok">3 Online</span></div>
+            <div class="desk-floor">
+              ${S.antbox_table.map(p => `<button class="desk-spot" data-open-staff="${esc(p.name)}"><div class="desk-surface"></div><div class="desk-avatar-wrap ${p.status}">${avatarSvg(p.av)}<span class="desk-status-badge ${p.status}"></span></div><div class="desk-name">${esc(p.name.split(" ")[0])}</div><div class="desk-meta">${p.role.includes("Admin") ? "Admin" : p.clientsManaged.join(", ")}</div></button>`).join("")}
+            </div>
+          </div>
+          <div class="capsule">
+            ${plantSvg()}
+            <div class="capsule-head"><div><div class="capsule-name">AntBox Bench Pool (Unassigned)</div><div class="capsule-mgr">In <span class="mono">candidates_table</span> only · Not mapped to a client yet</div></div><span class="badge badge-brand">${bench.length} Ready</span></div>
+            <div class="desk-floor">
+              ${bench.map(c => `<button class="desk-spot" data-open-candidate="${c.id}"><div class="desk-surface"></div><div class="desk-avatar-wrap in">${avatarSvg(c.av)}<span class="desk-status-badge in"></span></div><div class="desk-alias">AntBox Pool</div><div class="desk-name">${esc(c.name)}</div><div class="desk-meta">Click to deploy</div></button>`).join("") || `<div style="grid-column:1/-1;font-size:12.5px;color:var(--muted);padding:14px">All bench candidates have been deployed to client tables!</div>`}
+            </div>
+          </div>
+        </div>
+      </section>`;
+    };
+
+    const shown = S.floorFilter === "all" ? visibleClientIds : (S.floorFilter === "lobby" ? [] : [S.floorFilter]);
+    return `
+      <div class="floor-controls">
+        <div class="seg-group">${wingTabs.map(w => `<button class="seg-btn ${S.floorFilter === w.id ? "active" : ""}" data-floor-filter="${w.id}">${esc(w.label)}</button>`).join("")}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="seg-group">
+            <button class="seg-btn ${S.statusFilter === "all" ? "active" : ""}" data-status-filter="all">All</button>
+            <button class="seg-btn ${S.statusFilter === "in" ? "active" : ""}" data-status-filter="in"><span class="seg-dot" style="background:var(--ok)"></span>Active</button>
+            <button class="seg-btn ${S.statusFilter === "leave" ? "active" : ""}" data-status-filter="leave"><span class="seg-dot" style="background:var(--warn)"></span>Leave</button>
+            <button class="seg-btn ${S.statusFilter === "out" ? "active" : ""}" data-status-filter="out"><span class="seg-dot" style="background:#94A3B8"></span>Out</button>
+          </div>
+          <input id="floorSearch" class="input" style="width:215px;border-radius:99px;padding:7px 14px;background:rgba(255,255,255,.94);box-shadow:var(--shadow-sm)" placeholder="Filter name, alias, IIM mgr..." value="${esc(S.searchQuery)}">
+        </div>
+      </div>
+      <div class="hq-stage" style="transform:scale(${S.zoom})">
+        <div class="hq-building">
+          <div class="hq-building-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="badge badge-brand">FLOOR 01 · LIGHT · QAPITA · KUTLERRI</span>
+              <span style="font-size:12px;color:var(--muted)">Hover any desk for alias, IIM manager &amp; live telemetry · Click to open Profile Drawer</span>
+            </div>
+            <div style="display:flex;gap:12px;font-size:11.5px;color:var(--muted)">
+              <span style="display:inline-flex;align-items:center;gap:5px"><span class="seg-dot" style="background:var(--ok)"></span>Clocked in</span>
+              <span style="display:inline-flex;align-items:center;gap:5px"><span class="seg-dot" style="background:var(--warn)"></span>On leave</span>
+              <span style="display:inline-flex;align-items:center;gap:5px"><span class="seg-dot" style="background:#94A3B8"></span>Out / Summary</span>
+            </div>
+          </div>
+          <div class="hq-wing-grid">
+            ${shown.includes("Light") ? renderLightWing() : ""}
+            ${shown.includes("Qapita") ? renderQapitaWing() : ""}
+            ${shown.includes("Kutlerri") ? renderKutlerriWing() : ""}
+            ${(S.floorFilter === "all" || S.floorFilter === "lobby") && r.dashboard === "AntBox" ? renderLobbyWing() : ""}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ======================== VIEW 2: RELATIONAL SHEET DB EXPLORER ======================== */
+  function renderSheetDbView() {
+    const q = S.dbSearch.trim().toLowerCase();
+    const tabs = [
+      { id: "all_teams", label: `All teams (${deployedCandidates().length})` },
+      { id: "candidates_table", label: `candidates_table (${S.candidates_table.length})` },
+      { id: "Light", label: `Light (${S.client_tables.Light.length})` },
+      { id: "Qapita", label: `Qapita (${S.client_tables.Qapita.length})` },
+      { id: "Kutlerri", label: `Kutlerri (${S.client_tables.Kutlerri.length})` },
+      { id: "antbox_table", label: `antbox_table (${S.antbox_table.length})` }
+    ];
+
+    let head = [], body = [];
+    if (S.dbTable === "candidates_table") {
+      head = ["Candidate ID", "EMP ID", "Name", "Email", "Deployment Status", "Client Table Mapping", "Action"];
+      body = allJoinedCandidates().filter(c => !q || `${c.name} ${c.email} ${c.client||"bench"} ${c.alias}`.toLowerCase().includes(q)).map(c => [
+        `<span class="mono" style="font-size:11.5px;color:var(--muted)">${c.id}</span>`,
+        `<span class="mono">${c.empId}</span>`,
+        `<b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-brand" style="font-size:10px;padding:1px 6px">${esc(c.alias)}</span>` : ""}`,
+        `<span class="mono" style="font-size:11.5px;color:var(--muted)">${esc(c.email)}</span>`,
+        c.client ? `<span class="badge badge-ok">Deployed → ${c.client}</span>` : `<span class="badge badge-warn">AntBox Candidate Only</span>`,
+        c.client ? `${esc(c.team)} (Mgr: ${esc(c.manager)})` : `<span style="color:var(--muted)">Not in any client table</span>`,
+        c.client ? `<button class="btn btn-sm" data-open-candidate="${c.id}">Inspect</button>` : `<button class="btn btn-sm btn-primary" data-action="open-deploy-bench" data-cid="${c.id}">Deploy to Client</button>`
+      ]);
+    } else if (S.dbTable === "Light") {
+      head = ["Alias", "Real Name", "Team", "Manager", "IIM Manager", "Head", "Score"];
+      body = S.client_tables.Light.map(r => ({ ...r, c: getCandidateJoined(r.candidateId) }))
+        .filter(x => !q || `${x.alias} ${x.c.name} ${x.team} ${x.manager} ${x.iimManager}`.toLowerCase().includes(q))
+        .map(x => [
+          `<span class="badge badge-brand">${esc(x.alias)}</span>`,
+          `<b style="cursor:pointer" data-open-candidate="${x.c.id}">${esc(x.c.name)}</b>`,
+          esc(x.team),
+          `<b>${esc(x.manager)}</b>`,
+          x.iimManager ? `<span class="badge badge-blue">${esc(x.iimManager)}</span>` : `<span style="color:var(--subtle)">—</span>`,
+          esc(x.head),
+          `<span class="mono"><b>${getScore(x.c,"daily")}%</b></span>`
+        ]);
+    } else if (S.dbTable === "Qapita") {
+      head = ["Name", "Email", "Role", "Cohort", "Calling Status", "Team", "Manager"];
+      body = S.client_tables.Qapita.map(r => ({ ...r, c: getCandidateJoined(r.candidateId) }))
+        .filter(x => !q || `${x.c.name} ${x.c.email} ${x.cohort} ${x.callingStatus}`.toLowerCase().includes(q))
+        .map(x => [
+          `<b style="cursor:pointer" data-open-candidate="${x.c.id}">${esc(x.c.name)}</b>`,
+          `<span class="mono" style="font-size:11.5px;color:var(--muted)">${esc(x.c.email)}</span>`,
+          esc(x.c.role),
+          `<span class="badge ${x.cohort.includes("Cohort 2")?"badge-ok":"badge-brand"}">${esc(x.cohort)}</span>`,
+          `<span class="badge ${x.callingStatus==="Active"?"badge-ok":x.callingStatus==="Ramping"?"badge-blue":"badge-warn"}">${esc(x.callingStatus)}</span>`,
+          esc(x.team),
+          `<b>${esc(x.manager)}</b>`
+        ]);
+    } else if (S.dbTable === "Kutlerri") {
+      head = ["Name", "Team", "Manager", "IIM Manager", "Head"];
+      body = S.client_tables.Kutlerri.map(r => ({ ...r, c: getCandidateJoined(r.candidateId) })).map(x => [
+        `<b>${esc(x.c.name)}</b>`, esc(x.team), esc(x.manager), esc(x.iimManager || "—"), esc(x.head || "—")
+      ]);
+    } else if (S.dbTable === "antbox_table") {
+      head = ["ID", "Name", "Role", "Managed Clients", "Email"];
+      body = S.antbox_table.map(a => [
+        `<span class="mono">${a.id}</span>`, `<b>${esc(a.name)}</b>`, esc(a.role),
+        a.clientsManaged.map(cl => `<span class="badge badge-brand" style="margin-right:4px">${cl}</span>`).join(""),
+        `<span class="mono" style="font-size:12px">${esc(a.email)}</span>`
+      ]);
+    } else {
+      head = ["Client", "Name", "Light Alias", "Team", "Manager", "IIM Manager", "Head", "Calling / Status"];
+      body = deployedCandidates().filter(c => !q || `${c.client} ${c.name} ${c.alias} ${c.team} ${c.manager} ${c.iimManager}`.toLowerCase().includes(q)).map(c => [
+        `<span class="badge ${c.client==="Light"?"badge-brand":c.client==="Qapita"?"badge-blue":"badge-neutral"}">${c.client}</span>`,
+        `<b style="cursor:pointer" data-open-candidate="${c.id}">${esc(c.name)}</b>`,
+        c.alias ? `<span class="mono" style="color:var(--brand-deep);font-weight:600">${esc(c.alias)}</span>` : "—",
+        esc(c.team), esc(c.manager), c.iimManager ? esc(c.iimManager) : "—", esc(c.head || "—"),
+        c.callingStatus ? `<span class="badge ${c.callingStatus==="Active"?"badge-ok":c.callingStatus==="Ramping"?"badge-blue":"badge-warn"}">${esc(c.callingStatus)}</span>` : `<span class="badge ${c.status==="in"?"badge-ok":c.status==="leave"?"badge-warn":"badge-neutral"}">${c.status==="in"?"Clocked in":c.status==="leave"?"On leave":"Out"}</span>`
+      ]);
+    }
+
+    return `<div class="container">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Relational Sheet DB Architecture</div>
+            <div class="card-sub">Every intern lives in <span class="mono">candidates_table</span> (e.g., Natasha as AntBox candidate) and is foreign-key mapped into their client table (<span class="mono">Light</span>, <span class="mono">Qapita</span>, or <span class="mono">Kutlerri</span>) upon deployment.</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm btn-primary" data-action="open-deploy-bench">+ Deploy Candidate</button>
+            <button class="btn btn-sm" data-action="export-csv">↓ Export CSV</button>
+          </div>
+        </div>
+        <div class="schema-flow">
+          <div class="schema-box"><b>candidates_table</b><div style="color:var(--muted);font-size:11px">${S.candidates_table.length} total (incl. Bench)</div></div>
+          <span style="color:var(--brand);font-weight:700">1 ──▶ 0..1</span>
+          <div class="schema-box"><b>Light table</b><div style="color:var(--muted);font-size:11px">${S.client_tables.Light.length} · 8 teams · Alias + IIM Mgr</div></div>
+          <div class="schema-box"><b>Qapita table</b><div style="color:var(--muted);font-size:11px">${S.client_tables.Qapita.length} · 1 team · 1 manager</div></div>
+          <div class="schema-box"><b>Kutlerri table</b><div style="color:var(--muted);font-size:11px">${S.client_tables.Kutlerri.length} · Onboarding</div></div>
+          <span style="color:var(--subtle)">|</span>
+          <div class="schema-box" style="background:var(--brand-soft)"><b>antbox_table</b><div style="color:var(--brand-deep);font-size:11px">${S.antbox_table.length} · Admin &amp; AMs</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <div class="seg-group" style="flex-wrap:wrap">${tabs.map(t => `<button class="seg-btn ${S.dbTable === t.id ? "active" : ""}" data-db-table="${t.id}">${esc(t.label)}</button>`).join("")}</div>
+          <input id="dbSearch" class="input" style="width:230px;border-radius:99px;padding:7px 14px" placeholder="Filter rows..." value="${esc(S.dbSearch)}">
+        </div>
+        <div class="table-wrap">
+          ${body.length ? `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body.map(r => `<tr>${r.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+            : `<div style="padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px">No rows in <b>${esc(S.dbTable)}</b> yet. Click <b>+ Deploy Candidate</b> above to map Natasha (or another bench intern) into ${esc(S.dbTable)}.</div>`}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ======================== VIEW 3: CLIENT HEALTH & POCs ======================== */
+  function renderHealthView() {
+    const fc = fullDeployed();
+    const scores = fc.map(c => getScore(c, "daily")).filter(x => x != null && x > 0);
+    const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+    const activeCount = fc.filter(c => c.status === "in").length;
+    const openTks = visibleTickets().filter(t => t.status !== "Resolved").length;
+    const replTks = S.tickets.filter(t => (t.type === "Replacement" || t.isReplacement) && t.status !== "Resolved").length;
+    const weekDays = [["Mon", 93], ["Tue", 97], ["Wed", 90], ["Thu", 95], ["Fri", Math.round((activeCount / Math.max(1, fc.length)) * 100)]];
+
+    return `<div class="container">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total AntBox Candidates <span class="badge badge-brand">3 Clients</span></div><div class="stat-val tnum">${S.candidates_table.length}</div><div class="stat-sub">${deployedCandidates().length} deployed · ${unassignedCandidates().length} in AntBox pool</div></div>
+        <div class="stat-card"><div class="stat-label">Clocked In Today <span class="badge badge-ok">HRMS Sync</span></div><div class="stat-val tnum">${activeCount}<span style="font-size:18px;color:var(--muted)">/${fc.length}</span></div><div class="stat-sub">${Math.round((activeCount / Math.max(1, fc.length)) * 100)}% live presence across scope</div></div>
+        <div class="stat-card"><div class="stat-label">Active Avg Score <span class="badge badge-neutral">0–100%</span></div><div class="stat-val tnum">${avgScore}%</div><div class="stat-sub">Light (Task) + Qapita (Target)</div></div>
+        <div class="stat-card"><div class="stat-label">Open Tickets &amp; Replacements</div><div class="stat-val tnum">${openTks}</div><div class="stat-sub">${replTks} replacement request${replTks === 1 ? "" : "s"}</div></div>
+      </div>
+
+      <div class="grid-3">
+        ${Object.values(S.clients_meta).map(cl => {
+          const members = deployedCandidates().filter(c => c.client === cl.id);
+          const isRestricted = S.role === "am" && cl.am !== "Neha Kapoor";
+          const inCount = members.filter(c => c.status === "in").length;
+          const pct = members.length ? Math.round((inCount / members.length) * 100) : null;
+          const clOpen = S.tickets.filter(t => t.client === cl.id && t.status !== "Resolved").length;
+          const clRepl = S.tickets.filter(t => t.client === cl.id && (t.type === "Replacement" || t.isReplacement) && t.status !== "Resolved").length;
+          const clScores = members.map(c => getScore(c, "daily")).filter(x => x != null && x > 0);
+          const clAvg = clScores.length ? Math.round(clScores.reduce((a, b) => a + b, 0) / clScores.length) : null;
+
+          if (isRestricted) {
+            return `<div class="card" style="background:var(--paper);border-style:dashed"><div class="card-head"><div><div class="card-title">${esc(cl.name)}</div><div class="card-sub">${esc(cl.industry)}</div></div><span class="badge badge-neutral">Summary Only</span></div><p style="font-size:13px;color:var(--muted)">Handled by <b>${esc(cl.am)}</b>. ${members.length} interns currently deployed.</p></div>`;
+          }
+          return `<div class="card">
+            <div class="card-head"><div><div class="card-title">${esc(cl.name)}</div><div class="card-sub">${esc(cl.industry)}</div></div><span class="badge ${cl.model==="Task-based"?"badge-brand":cl.model==="Target-based"?"badge-blue":"badge-neutral"}">${cl.model}</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px">
+              <div>
+                <div style="font:800 32px/1 var(--font-display)" class="tnum">${inCount}/${members.length}</div>
+                <div style="font-size:12.5px;color:var(--muted);margin-top:4px">${members.length ? "Clocked in today" : "Onboarding · 0 deployed"}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+                  <span class="badge badge-neutral">${clOpen} open tickets</span>
+                  <span class="badge ${clRepl ? "badge-danger" : "badge-ok"}">${clRepl} replacements</span>
+                  ${clAvg != null ? `<span class="badge badge-brand">Avg ${clAvg}%</span>` : `<span class="badge badge-neutral">No IMS Score</span>`}
+                </div>
+              </div>
+              ${ringSvg(pct, 74, pct >= 75 ? "var(--ok)" : "var(--warn)")}
+            </div>
+            <div style="border-top:1px solid var(--line);padding-top:11px;display:flex;flex-direction:column;gap:7px;font-size:12.5px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="color:var(--muted)">AntBox AM (POC)</span>
+                ${S.role === "admin" ? `<select class="select" style="width:auto;padding:3px 10px;font-size:12px;border-radius:99px" data-reassign-am="${cl.id}">${["Neha Kapoor","Rahul Sharma"].map(am => `<option value="${am}" ${cl.am === am ? "selected" : ""}>${am}</option>`).join("")}</select>` : `<b>${esc(cl.am)}</b>`}
+              </div>
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Client Head</span><b>${esc(cl.head)}</b></div>
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Teams Mapped</span><b>${cl.teamOrder.length} team${cl.teamOrder.length===1?"":"s"}</b></div>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Weekly Attendance Trend</div><div class="card-sub">Two-way HRMS roll-up across Light &amp; Qapita</div></div><span class="badge badge-ok">Live Today</span></div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:end;height:155px;padding-top:12px">
+            ${weekDays.map(([d, v], idx) => `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end"><span class="mono" style="font-size:11.5px;font-weight:600;color:${idx===4?"var(--brand-deep)":"var(--muted)"}">${v}%</span><div style="width:100%;max-width:44px;height:${Math.max(16, v * 1.02)}px;border-radius:10px 10px 4px 4px;background:${idx===4?"linear-gradient(180deg,var(--brand),#A855F7)":"linear-gradient(180deg,#D9D2FF,#EDE9FE)"};border:1px solid var(--brand-ring)"></div><span style="font-size:12px;font-weight:600">${d}</span></div>`).join("")}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Client Teams &amp; POC Matrix</div><div class="card-sub">Fetched dynamically from Light, Qapita &amp; Kutlerri tables</div></div><span class="badge badge-brand">10 Teams</span></div>
+          <div class="table-wrap" style="max-height:220px;overflow-y:auto">
+            <table><thead><tr><th>Client</th><th>Team</th><th>Manager</th><th>Head</th><th>Interns</th></tr></thead><tbody>
+              ${Object.values(S.clients_meta).flatMap(cl => cl.teamOrder.map(t => {
+                const cnt = S.client_tables[cl.id].filter(x => x.team === t.name).length;
+                return `<tr><td><b>${cl.name}</b></td><td>${esc(t.name)}</td><td>${esc(t.manager)}</td><td>${esc(cl.head)}</td><td class="mono"><b>${cnt}</b></td></tr>`;
+              })).join("")}
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ======================== VIEW 4: PERFORMANCE ======================== */
+  function renderPerformanceView() {
+    const r = curRole(), fc = fullDeployed(), clientOpts = [...new Set(fc.map(c => c.client))];
+    if (S.perfClient !== "all" && !clientOpts.includes(S.perfClient)) S.perfClient = "all";
+    const byClient = fc.filter(c => S.perfClient === "all" || c.client === S.perfClient);
+    const teamOpts = [...new Set(byClient.map(c => c.team))];
+    if (S.perfTeam !== "all" && !teamOpts.includes(S.perfTeam)) S.perfTeam = "all";
+    const rows = byClient.filter(c => S.perfTeam === "all" || c.team === S.perfTeam);
+    const showQapitaSheet = S.role === "qapita_mgr" || (r.dashboard === "AntBox" && (S.perfClient === "Qapita" || S.perfClient === "all"));
+    const showLightAudit = S.role === "light_csm" || S.role === "light_impl";
+
+    return `<div class="container">
+      <div class="card" style="background:linear-gradient(135deg,#FFFFFF 0%,#F8F5FF 100%);border-color:var(--brand-ring)">
+        <div class="card-head" style="margin-bottom:8px">
+          <div><div class="card-title">Unified Performance Scoring (0–100%)</div><div class="card-sub">Light (Task-based): <span class="mono">Completed ÷ Logged × 100</span> · Qapita (Target-based): <span class="mono">Weighted Avg(min(Actual ÷ Target, 100%))</span> · Kutlerri: Internal review (no IMS score)</div></div>
+          <div class="seg-group">${["daily","weekly","monthly"].map(p => `<button class="seg-btn ${S.perfPeriod === p ? "active" : ""}" data-perf-period="${p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join("")}</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
+          ${clientOpts.length > 1 ? `<select class="select" style="width:auto;min-width:170px" id="perfClientFilter"><option value="all">All Clients (${clientOpts.length})</option>${clientOpts.map(cid => `<option value="${cid}" ${S.perfClient === cid ? "selected" : ""}>${cid} (${S.clients_meta[cid].model})</option>`).join("")}</select>` : ""}
+          ${teamOpts.length > 1 ? `<select class="select" style="width:auto;min-width:210px" id="perfTeamFilter"><option value="all">All Teams (${teamOpts.length})</option>${teamOpts.map(t => `<option value="${esc(t)}" ${S.perfTeam === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : ""}
+          <span style="margin-left:auto;font-size:12px;color:var(--muted)">Showing ${rows.length} candidates · Click any row for full profile</span>
+        </div>
+      </div>
+
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Client &amp; Team</th><th>Manager / IIM</th><th>${S.perfPeriod[0].toUpperCase()+S.perfPeriod.slice(1)} Score</th><th>4-Week Trend</th><th>Proof of Work Basis</th></tr></thead><tbody>
+        ${rows.map(c => {
+          const cl = S.clients_meta[c.client], sc = getScore(c, S.perfPeriod);
+          const basis = cl.model === "Task-based" ? `${c.actionItems.filter(x=>x.done).length}/${c.actionItems.length} daily tasks completed`
+            : cl.model === "Target-based" ? (c.callingStatus === "Not started" ? "Calling not started yet" : `Calls ${c.metrics.calls}/50 · Demos ${c.metrics.demos}/5 · FU ${c.metrics.followups}/30`)
+            : "Reviewed internally (no IMS score)";
+          return `<tr style="cursor:pointer" data-open-candidate="${c.id}">
+            <td><div class="person-cell"><div class="av-sm">${avatarSvg(c.av)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-brand" style="font-size:10px;padding:1px 6px">${esc(c.alias)}</span>` : ""}<div style="font-size:11.5px;color:var(--muted)">${c.cohort ? esc(c.cohort) : esc(c.empId)}</div></div></div></td>
+            <td><b>${c.client}</b><div style="font-size:11.5px;color:var(--muted)">${esc(c.team)}</div></td>
+            <td><b>${esc(c.manager)}</b>${c.iimManager ? `<div style="font-size:11.5px;color:var(--blue-ink)">IIM: ${esc(c.iimManager)}</div>` : ""}</td>
+            <td>${sc == null ? `<span class="badge badge-neutral">Internal Review</span>` : c.callingStatus === "Not started" ? `<span class="badge badge-warn">Not started</span>` : `<div class="bar-wrap"><div class="bar"><i class="${scoreClass(sc)}" style="width:${sc}%"></i></div><b class="mono" style="min-width:34px">${sc}%</b></div>`}</td>
+            <td>${sparklineSvg(c.trend ? [...c.trend.slice(0,3), getScore(c,"daily")] : null)}</td>
+            <td style="font-size:12px;color:var(--ink-2)">${esc(basis)}</td>
+          </tr>`;
+        }).join("")}
+      </tbody></table></div></div>
+
+      ${showLightAudit ? `<div class="card"><div class="card-head"><div><div class="card-title">Light Manager Action-Item Review (Quality Gate)</div><div class="card-sub">Verify daily logged items for your team to ensure high-signal Proof of Work.</div></div><span class="badge badge-brand">${esc(meName())}'s Team</span></div><div class="grid-3">${rows.slice(0, 6).map(c => `<div style="background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(c.name)} <span style="color:var(--brand-deep);font-size:11.5px">(${esc(c.alias)})</span></b><span class="badge badge-brand mono">${getScore(c,"daily")}%</span></div>${c.actionItems.map(i => `<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px"><span>${i.done?"✓ ":"○ "}${esc(i.text)}</span><button class="btn btn-sm ${i.reviewed?"btn-ok":""}" style="padding:2px 8px;font-size:11px" data-action="verify-task" data-cid="${c.id}" data-tid="${i.id}">${i.reviewed?"✓ Verified":"Sign off"}</button></div>`).join("")}</div>`).join("")}</div></div>` : ""}
+
+      ${showQapitaSheet ? `<div class="card"><div class="card-head"><div><div class="card-title">Qapita — Live Target Metrics Sheet (Cohort 2 &amp; Cohort 3)</div><div class="card-sub">Last synced: ${esc(S.clients_meta.Qapita.sheetLastSync)} · Edit actuals to recalculate scores live</div></div><button class="btn btn-sm btn-primary" data-action="sync-metrics-sheet">↻ Pull Latest Sheet</button></div><div class="table-wrap"><table><thead><tr><th>Intern</th><th>Cohort</th><th>Calling Status</th><th>Calls (/50 · 40%)</th><th>Demos (/5 · 35%)</th><th>Follow-ups (/30 · 25%)</th><th>Score</th></tr></thead><tbody>
+        ${deployedCandidates().filter(c => c.client === "Qapita").map(c => `<tr>
+          <td><b>${esc(c.name)}</b></td>
+          <td><span class="badge ${c.cohort.includes("Cohort 2")?"badge-ok":"badge-brand"}">${esc(c.cohort.split(" ")[0]+" "+c.cohort.split(" ")[1])}</span></td>
+          <td><span class="badge ${c.callingStatus==="Active"?"badge-ok":c.callingStatus==="Ramping"?"badge-blue":"badge-warn"}">${esc(c.callingStatus)}</span></td>
+          <td><input type="number" min="0" max="100" class="input mono" style="width:74px;padding:4px 7px" data-metric-edit="${c.id}|calls" value="${c.metrics.calls}"></td>
+          <td><input type="number" min="0" max="20" class="input mono" style="width:74px;padding:4px 7px" data-metric-edit="${c.id}|demos" value="${c.metrics.demos}"></td>
+          <td><input type="number" min="0" max="100" class="input mono" style="width:74px;padding:4px 7px" data-metric-edit="${c.id}|followups" value="${c.metrics.followups}"></td>
+          <td><span class="badge badge-blue mono">${getScore(c,"daily")}%</span></td>
+        </tr>`).join("")}
+      </tbody></table></div></div>` : ""}
+    </div>`;
+  }
+
+  /* ======================== VIEW 5: ATTENDANCE ======================== */
+  function renderAttendanceView() {
+    const fc = fullDeployed(), summaryOthers = visibleDeployed().filter(c => !canSeeFull(c));
+    return `<div class="container">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Clocked In Now</div><div class="stat-val tnum">${fc.filter(c=>c.status==="in").length}</div><div class="stat-sub">View-only read from people.theantbox.com</div></div>
+        <div class="stat-card"><div class="stat-label">On Approved Leave</div><div class="stat-val tnum">${fc.filter(c=>c.status==="leave").length}</div><div class="stat-sub">Reflected on Floor &amp; Weekly Leave</div></div>
+        <div class="stat-card"><div class="stat-label">Clocked Out</div><div class="stat-val tnum">${fc.filter(c=>c.status==="out").length}</div><div class="stat-sub">Verified by periodic HRMS poll</div></div>
+        <div class="stat-card"><div class="stat-label">Connected HRMS</div><div class="stat-val" style="font-size:17px;margin-top:6px"><a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand-deep);text-decoration:none">people.theantbox.com ↗</a></div><div class="stat-sub">Read-only · No IMS clock button</div></div>
+      </div>
+      <div class="card"><div class="card-head"><div><div class="card-title">Daily Attendance Ledger (${fc.length} Interns)</div><div class="card-sub">View-only clock times synced from <a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand-deep);font-weight:600">people.theantbox.com</a></div></div><a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><span class="live-dot"><i></i>people.theantbox.com ↗</span></a></div>
+        <div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Client &amp; Team</th><th>Status</th><th>Clock In</th><th>Clock Out</th><th>Shift Window</th></tr></thead><tbody>
+          ${fc.map(c => `<tr style="cursor:pointer" data-open-candidate="${c.id}"><td><div class="person-cell"><div class="av-sm">${avatarSvg(c.av)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-brand" style="font-size:10px;padding:1px 6px">${esc(c.alias)}</span>` : ""}<div class="mono" style="font-size:11px;color:var(--muted)">${c.empId}</div></div></div></td><td><b>${c.client}</b> · ${esc(c.team)}</td><td><span class="badge ${c.status==="in"?"badge-ok":c.status==="leave"?"badge-warn":"badge-neutral"}">${c.status==="in"?"Clocked In":c.status==="leave"?"On Leave":"Clocked Out"}</span></td><td class="mono">${c.clockIn||"—"}</td><td class="mono">${c.clockOut||(c.status==="in"?"Active":"—")}</td><td>${c.status==="in"?`<div class="shift-track"><div class="shift-fill" style="left:8%;width:64%"></div></div>`:`<span style="font-size:12px;color:var(--subtle)">—</span>`}</td></tr>`).join("")}
+        </tbody></table></div>
+      </div>
+      ${summaryOthers.length ? `<div class="card" style="background:var(--paper);border-style:dashed"><div class="card-head" style="margin-bottom:10px"><div><div class="card-title">Other Teams at ${curRole().client} — Summary List Only (${summaryOthers.length})</div><div class="card-sub">Names, aliases and teams only. Timings remain private to their team manager.</div></div><span class="badge badge-neutral">Access Scoped</span></div><div style="display:flex;flex-wrap:wrap;gap:8px">${summaryOthers.map(c => `<div style="background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:7px 11px;font-size:12px"><b>${esc(c.name)}</b>${c.alias?` (${esc(c.alias)})`:""} · <span style="color:var(--muted)">${esc(c.team)}</span></div>`).join("")}</div></div>` : ""}
+    </div>`;
+  }
+
+  /* ======================== VIEW 6: LEAVE ======================== */
+  function renderLeaveView() {
+    const r = curRole(), isCand = r.dashboard === "Candidate", list = visibleLeaves();
+    const myCand = isCand ? getCandidateJoined(r.candidateId) : null, myClient = myCand?.client ? S.clients_meta[myCand.client] : null;
+    const days = [{ label: "Mon", date: "22 Dec", today: true }, { label: "Tue", date: "23 Dec" }, { label: "Wed", date: "24 Dec" }, { label: "Thu", date: "25 Dec" }, { label: "Fri", date: "26 Dec" }];
+    return `<div class="container">
+      ${!isCand ? `<div class="card"><div class="card-head"><div><div class="card-title">Who Is Off This Week</div><div class="card-sub">Approved and pending absences across teams in your view</div></div><span class="badge badge-brand">Week of 22 Dec 2026</span></div><div class="week-strip">${days.map((d, idx) => { const off = list.filter(l => l.dayIdx.includes(idx) && l.status !== "Rejected"); return `<div class="day-col ${d.today?"today":""}"><div class="day-head"><span>${d.label}</span><span>${d.date}</span></div>${off.map(l => { const c = getCandidateJoined(l.candidateId); return `<div style="font-size:12px;padding:5px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center"><b>${esc(c.alias || c.name.split(" ")[0])}</b><span class="seg-dot" style="background:${l.status==="Approved"?"var(--ok)":"var(--warn)"}"></span></div>`; }).join("") || `<span style="font-size:11.5px;color:var(--subtle);margin-top:auto">Full team in</span>`}</div>`; }).join("")}</div></div>` : ""}
+      <div class="${isCand ? "grid-2" : ""}">
+        ${isCand ? `<div class="card"><div class="card-head"><div><div class="card-title">Apply for Leave</div><div class="card-sub">${myClient.model==="Task-based"?`Light (Task-based): goes to AntBox AM (<b>${myClient.am}</b>), who checks with ${myCand.manager}.`:`Qapita (Target-based): goes directly to <b>Qapita Manager</b>.`}</div></div><span class="badge ${myClient.model==="Task-based"?"badge-brand":"badge-blue"}">${myClient.model}</span></div><div style="display:flex;flex-direction:column;gap:12px"><div class="field"><label for="lvDate">Date</label><input id="lvDate" type="date" class="input" value="2026-12-29"></div><div class="field"><label for="lvReason">Reason</label><input id="lvReason" class="input" placeholder="e.g., University exam, medical..."></div><button class="btn btn-primary" data-action="apply-leave">Submit Leave Request</button></div></div>` : ""}
+        <div class="card"><div class="card-head"><div><div class="card-title">${isCand ? "My Leave History" : "Leave Requests & Approval Queue"}</div><div class="card-sub">Light → AntBox AM approves (checks w/ client mgr) · Qapita → Qapita Manager approves directly · Kutlerri → Email manager, apply on <a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand-deep);font-weight:600">people.theantbox.com</a>, HR confirms, shown here.</div></div></div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            ${list.map(lv => {
+              const c = getCandidateJoined(lv.candidateId), cl = S.clients_meta[c.client], approvable = canApproveLeave(lv);
+              const isLightMgr = (S.role === "light_csm" || S.role === "light_impl" || S.role === "light_head") && cl.model === "Task-based" && lv.status === "Pending";
+              return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--paper)">
+                <div style="display:flex;align-items:center;gap:11px"><div style="width:36px;height:36px">${avatarSvg(c.av)}</div><div><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><b>${esc(c.name)}</b>${c.alias?`<span class="badge badge-brand">${esc(c.alias)}</span>`:""}<span class="badge ${cl.model==="Task-based"?"badge-neutral":"badge-blue"}">${c.client} · ${esc(c.team)}</span>${lv.managerChecked?`<span class="badge badge-ok">✓ Mgr checked</span>`:""}</div><div style="font-size:12.5px;color:var(--muted);margin-top:2px"><b>${esc(lv.dates)}</b> · ${esc(lv.reason)}${lv.decidedBy?` · Decided by ${esc(lv.decidedBy)}`:""}</div></div></div>
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span class="badge ${lv.status==="Approved"?"badge-ok":lv.status==="Rejected"?"badge-danger":"badge-warn"}">${lv.status}</span>${approvable ? `${cl.model==="Task-based"&&!lv.managerChecked?`<button class="btn btn-sm" data-action="check-mgr" data-lvid="${lv.id}">Mark Mgr Checked</button>`:""}<button class="btn btn-sm btn-ok" data-action="approve-leave" data-lvid="${lv.id}">Approve</button><button class="btn btn-sm btn-danger" data-action="reject-leave" data-lvid="${lv.id}">Reject</button>` : isLightMgr ? `<button class="btn btn-sm btn-ok" data-action="check-mgr" data-lvid="${lv.id}">${lv.managerChecked?"✓ Confirmed":"Confirm OK to AM"}</button><button class="btn btn-sm btn-danger" data-action="flag-leave" data-lvid="${lv.id}">Raise Issue</button>` : ""}</div>
+              </div>`;
+            }).join("") || `<p style="color:var(--muted);font-size:13px">No leave records in your scope.</p>`}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ======================== VIEW 7: TICKETS ======================== */
+  function renderTicketsView() {
+    const tks = visibleTickets();
+    return `<div class="container">
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><div><div class="card-title">Tickets &amp; Tool Access (AntBox Team &amp; Client Managers Only)</div><div class="card-sub">Interns do not see or raise tickets. For Light tool access, Client Manager raises a ticket to AntBox AM. Kutlerri handles tool access internally outside IMS.</div></div><button class="btn btn-primary" data-action="open-new-ticket">+ Raise New Ticket</button></div>
+      <div class="kanban">
+        ${["Open","Forwarded","Resolved"].map(col => {
+          const items = tks.filter(t => t.status === col);
+          return `<div class="kanban-col"><div class="kanban-col-head"><div style="display:flex;align-items:center;gap:8px"><span class="seg-dot" style="background:${col==="Open"?"var(--warn)":col==="Forwarded"?"var(--brand)":"var(--ok)"}"></span><b style="font-family:var(--font-display)">${col}</b></div><span class="badge badge-neutral mono">${items.length}</span></div>
+            ${items.map(t => {
+              const canForwardToolToAM = t.type === "Tool access" && t.status !== "Resolved" && (S.role === "light_csm" || S.role === "light_impl") && t.to === meName();
+              return `<div class="ticket-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span class="badge ${t.type==="Replacement"||t.type==="Removal"?"badge-danger":t.type==="Tool access"?"badge-brand":t.type==="New candidate"?"badge-blue":"badge-neutral"}">${esc(t.type)}</span><span class="mono" style="font-size:11px;color:var(--muted)">${esc(t.id)} · ${esc(t.client||"HQ")}</span></div>
+                <div style="font-weight:700;font-size:14px;line-height:1.35">${esc(t.subject)}</div>
+                <div style="font-size:12px;color:var(--muted)">From <b>${esc(t.by)}</b> → To <b>${esc(t.to)}</b></div>
+                <div class="ticket-log">${t.log.map(l => `<div><b>${esc(l.by)}</b> <span class="mono" style="font-size:10.5px;color:var(--subtle)">${esc(l.at)}</span><div style="color:var(--ink-2)">${esc(l.msg)}</div></div>`).join("")}</div>
+                ${t.status !== "Resolved" ? `<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--line)">${canForwardToolToAM ? `<button class="btn btn-sm btn-primary" data-action="confirm-forward-tool" data-tkid="${t.id}">✓ Confirm Need &amp; Forward to Neha (AM)</button>` : ""}<div style="display:flex;gap:6px"><input class="input" style="padding:6px 10px;font-size:12.5px" id="rep-${t.id}" placeholder="Write a reply..."><button class="btn btn-sm" data-action="reply-ticket" data-tkid="${t.id}">Reply</button></div><div style="display:flex;gap:6px;align-items:center"><select class="select" style="padding:5px 8px;font-size:12px" id="fwd-${t.id}">${ticketRecipients().filter(n => n !== t.to).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select><button class="btn btn-sm" data-action="forward-ticket" data-tkid="${t.id}">Forward</button><button class="btn btn-sm btn-ok" data-action="resolve-ticket" data-tkid="${t.id}">Resolve</button></div></div>` : `<div style="font-size:12px;color:var(--ok-ink);font-weight:600">✓ Closed &amp; archived</div>`}
+              </div>`;
+            }).join("") || `<div style="padding:18px;text-align:center;font-size:12.5px;color:var(--subtle);border:1px dashed var(--line);border-radius:14px">No ${col.toLowerCase()} tickets</div>`}
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+  }
+
+  /* ======================== VIEW 8: CANDIDATE MY DAY ======================== */
+  function renderMyDayView() {
+    const r = curRole(), me = getCandidateJoined(r.candidateId), cl = S.clients_meta[me.client];
+    const peers = deployedCandidates().filter(c => c.client === me.client && c.team === me.team);
+    const sc = getScore(me, "daily");
+    return `<div class="container">
+      <div class="grid-2">
+        <div class="card" style="background:linear-gradient(135deg,#FFFFFF 0%,#F5F2FF 100%);border-color:var(--brand-ring);display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+            <div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <span class="badge ${me.status==="in"?"badge-ok":"badge-neutral"}">${me.status==="in"?"● Clocked In via HRMS":"Clocked Out"}</span>
+                ${me.alias ? `<span class="badge badge-brand">Light Alias: ${esc(me.alias)}</span>` : ""}
+                ${me.cohort ? `<span class="badge badge-blue">${esc(me.cohort)}</span>` : ""}
+              </div>
+              <div style="font:800 32px/1.15 var(--font-display);margin-top:10px" class="tnum">${me.status==="in" ? me.clockIn : "Not clocked in"}</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(me.client)} · ${esc(me.team)} · <span class="mono">${me.empId}</span> · Synced from people.theantbox.com</div>
+            </div>
+            <div style="width:54px;height:54px">${avatarSvg(me.av)}</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--brand-ring)">
+            <span style="font-size:12px;color:var(--ink-2)"><b>View-only attendance:</b> Clock in &amp; out on AntBox HRMS (no clock button in IMS).</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark" style="text-decoration:none">Open people.theantbox.com ↗</a>
+              <button class="btn btn-sm" data-action="simulate-hrms-webhook" data-cid="${me.id}">↻ Simulate Poll</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px">
+            <span class="badge ${cl.model==="Task-based"?"badge-brand":"badge-blue"}">${cl.model} Score</span>
+            <div style="font:800 22px/1.2 var(--font-display);margin-top:8px">Daily Proof of Work</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:4px">${cl.model === "Task-based" ? `${me.actionItems.filter(x=>x.done).length} of ${me.actionItems.length} action items completed today.` : `Weighted calling & demo progress from Qapita's live Metrics Sheet.`}</div>
+            <div style="display:flex;gap:14px;margin-top:12px;font-size:12px"><span>Weekly: <b class="mono">${getScore(me,"weekly")}%</b></span><span>Monthly: <b class="mono">${getScore(me,"monthly")}%</b></span></div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px">${ringSvg(sc, 90, sc >= 80 ? "var(--ok)" : "var(--brand)")}${sparklineSvg([...me.trend.slice(0,3), sc], 96, 24)}</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        ${cl.model === "Task-based" ? `<div class="card"><div class="card-head"><div><div class="card-title">Today's Action Items</div><div class="card-sub">Toggle Completed to recalculate your daily score live</div></div><span class="badge badge-brand mono">${me.actionItems.filter(x=>x.done).length}/${me.actionItems.length}</span></div><div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">${me.actionItems.map(item => `<div class="task-item ${item.done?"done":""}"><button class="chk-btn" data-action="toggle-task" data-cid="${me.id}" data-tid="${item.id}">${item.done?"✓":""}</button><div style="flex:1"><div class="task-text" style="font-size:13px;font-weight:500">${esc(item.text)}</div><div style="display:flex;gap:6px;margin-top:4px"><span class="badge ${item.done?"badge-ok":"badge-warn"}" style="font-size:10px;padding:2px 7px">${item.done?"Completed":"In progress"}</span>${item.reviewed?`<span class="badge badge-brand" style="font-size:10px;padding:2px 7px">✓ Mgr reviewed</span>`:""}</div></div></div>`).join("")}</div><div style="display:flex;gap:8px"><input id="newTaskInput" class="input" placeholder="Add a new action item..."><button class="btn btn-primary" data-action="add-task" data-cid="${me.id}">Add</button></div></div>`
+        : `<div class="card"><div class="card-head"><div><div class="card-title">My Target KPIs (Qapita Metrics Sheet)</div><div class="card-sub">Calling Status: <b>${esc(me.callingStatus)}</b> · Weighted across targets</div></div><span class="badge badge-blue">Target-based</span></div><div style="display:flex;flex-direction:column;gap:14px">${cl.metricsSpec.map(m => { const v = me.metrics[m.key], pct = Math.min(100, Math.round((v/m.target)*100)); return `<div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${m.label} (${Math.round(m.weight*100)}%)</b><span class="mono"><b>${v}</b>/${m.target} (${pct}%)</span></div><div class="bar" style="height:10px"><i class="${pct>=100?"ok":""}" style="width:${pct}%"></i></div></div>`; }).join("")}</div></div>`}
+        <div class="card"><div class="card-head"><div><div class="card-title">Today's Meetings (Google Calendar)</div><div class="card-sub">Read-only sync from your connected Google account</div></div><span class="badge badge-ok">Calendar API</span></div><div style="display:flex;flex-direction:column;gap:9px">${me.calendar.map(ev => `<div class="cal-item ${ev.now?"now":""}"><div class="cal-time">${ev.time}<div style="font-size:10.5px;color:var(--muted)">${ev.end}</div></div><div style="flex:1"><div style="font-weight:600;font-size:13px">${esc(ev.title)} ${ev.now?`<span class="badge badge-brand" style="font-size:10px;padding:1px 6px">Up Next</span>`:""}</div><div style="font-size:12px;color:var(--muted)">Host: ${esc(ev.host)} · Google Meet</div></div><button class="btn btn-sm" data-action="toast-msg" data-msg="Opened Google Meet for ${esc(ev.title)}">Join</button></div>`).join("")}</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">My Exact Reporting Org Chart</div><div class="card-sub">Mapped live from <span class="mono">${esc(me.client)}</span> DB table</div></div><span class="badge badge-neutral">AM: ${esc(cl.am)}</span></div>
+          <div class="org-tree">
+            ${me.head && me.head !== me.manager ? `<div class="org-node head"><div style="width:28px;height:28px">${avatarSvg(15)}</div><div><b style="font-size:12.5px">${esc(me.head)}</b><div style="font-size:11px;opacity:.75">${esc(me.client)} Head</div></div></div><div class="org-stem"></div>` : ""}
+            <div class="org-node mgr"><div style="width:28px;height:28px">${avatarSvg(17)}</div><div><b style="font-size:12.5px">${esc(me.manager)}</b><div style="font-size:11px;color:var(--brand-deep)">Team Manager · ${esc(me.team)}</div></div></div>
+            ${me.iimManager ? `<div class="org-stem"></div><div class="org-node iim"><div style="width:28px;height:28px">${avatarSvg(14)}</div><div><b style="font-size:12.5px">${esc(me.iimManager)}</b><div style="font-size:11px;color:var(--blue-ink)">IIM Manager (Direct Pod Lead)</div></div></div>` : ""}
+            <div class="org-stem"></div>
+            <div class="org-branch">
+              ${peers.slice(0, 6).map(p => `<div class="org-node ${p.id===me.id?"me":""}" style="min-width:130px;cursor:pointer" data-open-candidate="${p.id}"><div style="width:26px;height:26px">${avatarSvg(p.av)}</div><div><b style="font-size:12px">${esc(p.alias || p.name.split(" ")[0])}${p.id===me.id?" (You)":""}</b><div style="font-size:10.5px;color:var(--muted)">${esc(p.name.split(" ")[0])}</div></div></div>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">My Team &amp; Managers</div><div class="card-sub">${esc(me.team)} · ${peers.length} interns · Need tool access? Ask ${esc(me.manager)}</div></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:265px;overflow-y:auto">
+            ${[
+              ...(me.iimManager ? [{ name: me.iimManager, role: "IIM Manager (Light Implementation)", av: 14 }] : []),
+              { name: me.manager, role: `${me.client} Team Manager`, av: 17 },
+              { name: cl.am, role: "AntBox Account Manager", av: 13 },
+              ...peers.filter(p => p.id !== me.id).map(p => ({ name: p.name, role: p.alias ? `Alias: ${p.alias}` : p.cohort, av: p.av }))
+            ].map(p => `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--paper)"><div style="display:flex;align-items:center;gap:9px"><div style="width:30px;height:30px">${avatarSvg(p.av)}</div><div><b style="font-size:12.5px">${esc(p.name)}</b><div style="font-size:11px;color:var(--muted)">${esc(p.role)}</div></div></div><span class="badge badge-neutral" style="font-size:10.5px">${p.role.includes("Manager")?"Manager":"Peer"}</span></div>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ======================== DRAWERS ======================== */
+  function openDrawer(title, html) { $("#drawerTitle").textContent = title; $("#drawerBody").innerHTML = html; $("#drawerBackdrop").classList.add("open"); $("#drawer").classList.add("open"); }
+  function closeDrawer() { $("#drawerBackdrop").classList.remove("open"); $("#drawer").classList.remove("open"); }
+
+  function openCandidateDrawer(cid) {
+    const c = getCandidateJoined(cid); if (!c) return;
+    const cl = c.client ? S.clients_meta[c.client] : null;
+    const full = canSeeFull(c);
+    const sc = full ? getScore(c, "daily") : null;
+    const canRemoveReplace = curRole().dashboard === "Client" && full && c.client;
+    const cLeaves = S.leaves.filter(l => l.candidateId === c.id);
+
+    openDrawer(!c.client ? "AntBox Candidate (Bench Pool)" : full ? "Candidate Profile" : "Summary Profile (Scoped)", `
+      <div style="display:flex;align-items:center;gap:14px">
+        <div class="desk-avatar-wrap ${full ? c.status : "out"}" style="width:64px;height:64px;flex:none">${avatarSvg(c.av)}${full?`<span class="desk-status-badge ${c.status}"></span>`:""}</div>
+        <div style="flex:1">
+          <div style="font:800 18.5px/1.2 var(--font-display)">${esc(c.name)}</div>
+          <div style="font-size:12.5px;color:var(--muted)">${esc(c.team)}${c.client ? ` · ${c.client}` : ""}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+            ${c.alias ? `<span class="badge badge-brand">Alias: ${esc(c.alias)}</span>` : ""}
+            ${c.cohort ? `<span class="badge badge-blue">${esc(c.cohort)}</span>` : ""}
+            ${c.callingStatus ? `<span class="badge ${c.callingStatus==="Active"?"badge-ok":"badge-warn"}">${esc(c.callingStatus)}</span>` : ""}
+            ${!c.client ? `<span class="badge badge-warn">Unassigned · candidates_table only</span>` : ""}
+          </div>
+        </div>
+      </div>
+
+      ${!c.client ? `
+        <div style="background:var(--brand-soft);border:1px solid var(--brand-ring);border-radius:14px;padding:14px;font-size:12.5px">
+          <b>Relational DB State:</b> <b>${esc(c.name)}</b> currently exists in <span class="mono">candidates_table</span> as an AntBox candidate and is not mapped into Light, Qapita, or Kutlerri yet.
+        </div>
+        <button class="btn btn-primary" data-action="open-deploy-bench" data-cid="${c.id}">Deploy ${esc(c.name)} to a Client Table →</button>
+      ` : !full ? `
+        <div style="background:var(--paper);border:1px dashed var(--line-strong);border-radius:16px;padding:15px;font-size:13px;color:var(--muted)">
+          <b>Access-Controlled Summary View</b><br><br>
+          <b>Manager:</b> ${esc(c.manager)}${c.iimManager ? ` · <b>IIM Manager:</b> ${esc(c.iimManager)}` : ""}<br>
+          Clock timings, scores, action items, and leave history are private to ${esc(c.team)}'s manager and AntBox AM.
+        </div>
+      ` : `
+        <div style="background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:12.5px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><span style="color:var(--muted)">Client Manager</span><br><b>${esc(c.manager)}</b></div>
+          <div><span style="color:var(--muted)">${c.iimManager ? "IIM Manager" : "Client Head"}</span><br><b>${esc(c.iimManager || c.head || "—")}</b></div>
+          <div><span style="color:var(--muted)">HRMS Attendance (Read-only)</span><br><b>${c.status==="in"?"In · "+c.clockIn:c.status==="leave"?"On Leave":"Clocked Out"}</b></div>
+          <div><span style="color:var(--muted)">Daily Score</span><br><b class="mono" style="font-size:16px">${sc == null ? "Internal" : sc + "%"}</b></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          ${curRole().dashboard !== "Candidate" ? `<button class="btn btn-sm btn-primary" style="flex:1" data-action="quick-ticket-to" data-to="${esc(cl.am)}" data-subject="Tool access / query for ${esc(c.name)}">Raise Ticket to AM</button>` : ""}
+          <button class="btn btn-sm" style="flex:1" data-action="knock-desk" data-name="${esc(c.alias || c.name)}">Knock on Desk</button>
+        </div>
+        ${cl.model === "Task-based" ? `<div><div style="font:700 13px/1.2 var(--font-display);margin-bottom:7px">Daily Action Items (${c.actionItems.filter(x=>x.done).length}/${c.actionItems.length})</div><div style="display:flex;flex-direction:column;gap:6px">${c.actionItems.map(i => `<div style="font-size:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);display:flex;justify-content:space-between;gap:8px"><span>${i.done?"✓ ":"○ "}${esc(i.text)}</span><span class="badge ${i.done?"badge-ok":"badge-warn"}" style="font-size:10px;padding:2px 6px">${i.done?"Done":"WIP"}</span></div>`).join("")}</div></div>`
+        : cl.model === "Target-based" ? `<div><div style="font:700 13px/1.2 var(--font-display);margin-bottom:7px">Qapita Target Metrics</div><div style="display:flex;flex-direction:column;gap:8px">${cl.metricsSpec.map(m => { const v = c.metrics[m.key], pct = Math.min(100, Math.round((v/m.target)*100)); return `<div style="font-size:12px"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>${m.label}</span><span class="mono"><b>${v}</b>/${m.target} (${pct}%)</span></div><div class="bar"><i class="${pct>=100?"ok":""}" style="width:${pct}%"></i></div></div>`; }).join("")}</div></div>` : ""}
+        <div><div style="font:700 13px/1.2 var(--font-display);margin-bottom:7px">Leave History</div>${cLeaves.length ? cLeaves.map(l => `<div style="display:flex;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;margin-bottom:5px"><span><b>${esc(l.dates)}</b> · ${esc(l.reason)}</span><span class="badge ${l.status==="Approved"?"badge-ok":"badge-warn"}">${l.status}</span></div>`).join("") : `<div style="font-size:12px;color:var(--muted)">No leave requests recorded.</div>`}</div>
+        ${canRemoveReplace ? `<div style="border-top:1px solid var(--line);padding-top:14px"><div style="font:700 13px/1.2 var(--font-display);color:var(--danger-ink);margin-bottom:5px">Remove / Replace Candidate</div><div style="font-size:12px;color:var(--muted);margin-bottom:9px">Raises a priority ticket automatically to AntBox AM (<b>${esc(cl.am)}</b>).</div><div style="display:flex;flex-direction:column;gap:8px"><select id="rrType" class="select"><option value="Replacement">Request Replacement</option><option value="Removal">Request Removal</option></select><input id="rrReason" class="input" placeholder="Reason..."><button class="btn btn-danger" data-action="submit-remove-replace" data-cid="${c.id}">Submit Remove / Replace Ticket</button></div></div>` : ""}
+      `}
+    `);
+  }
+
+  function openDeployBenchDrawer(presetClient = "Kutlerri", presetCid = "") {
+    const bench = unassignedCandidates();
+    if (!bench.length) return toast("No unassigned candidates in AntBox bench pool right now.");
+    openDrawer("Deploy Candidate to Client Table", `
+      <div style="font-size:12.5px;color:var(--muted)">Map an AntBox candidate from <span class="mono">candidates_table</span> into a Client Table (<span class="mono">Light</span>, <span class="mono">Qapita</span>, or <span class="mono">Kutlerri</span>).</div>
+      <div class="field"><label for="depCand">Select Bench Candidate</label><select id="depCand" class="select">${bench.map(c => `<option value="${c.id}" ${c.id===presetCid?"selected":""}>${esc(c.name)} (${c.empId})</option>`).join("")}</select></div>
+      <div class="field"><label for="depClient">Target Client Table</label><select id="depClient" class="select">${["Kutlerri","Light","Qapita"].map(cl => `<option value="${cl}" ${cl===presetClient?"selected":""}>${cl} (${S.clients_meta[cl].model})</option>`).join("")}</select></div>
+      <div class="field"><label for="depTeam">Team Name</label><input id="depTeam" class="input" value="${presetClient==="Light"?"CSM":presetClient==="Qapita"?"Qapita Calling Team":"Kutlerri Launch Pod"}"></div>
+      <div class="field"><label for="depMgr">Team Manager</label><input id="depMgr" class="input" value="${presetClient==="Light"?"Kristine":presetClient==="Qapita"?"Qapita Manager":"Kutlerri Lead"}"></div>
+      <div class="field"><label for="depAlias">Alias (optional, used for Light)</label><input id="depAlias" class="input" placeholder="e.g., Nova"></div>
+      <button class="btn btn-primary" data-action="confirm-deploy-bench">Map into Client Table &amp; Floor Map</button>
+    `);
+  }
+
+  function openNewTicketDrawer(preset = {}) {
+    if (curRole().dashboard === "Candidate") return toast("Interns do not raise tickets in IMS — please ask your manager.");
+    const people = ticketRecipients().filter(n => n !== meName());
+    const allowedTypes = curRole().dashboard === "Client"
+      ? ["New candidate", "Removal", "Replacement", ...(curRole().client === "Light" ? ["Tool access"] : [])]
+      : ["New candidate", "Removal", "Replacement", "Tool access", "General"];
+    openDrawer("Raise a Ticket (AntBox & Client Managers)", `
+      <div style="font-size:12px;color:var(--muted)">Per IMS Requirements #5 &amp; #9: Tickets are sent between AntBox team and client managers only (not interns).</div>
+      <div class="field"><label for="tkType">Ticket Type</label><select id="tkType" class="select">${allowedTypes.map(t => `<option value="${t}" ${preset.type===t?"selected":""}>${t}</option>`).join("")}</select></div>
+      <div class="field"><label for="tkTo">Send To (AntBox Team &amp; Client Managers)</label><select id="tkTo" class="select">${people.map(p => `<option value="${esc(p)}" ${preset.to===p?"selected":""}>${esc(p)}</option>`).join("")}</select></div>
+      <div class="field"><label for="tkSubject">Subject</label><input id="tkSubject" class="input" placeholder="What do you need?" value="${esc(preset.subject || "")}"></div>
+      <div class="field"><label for="tkNote">Details</label><textarea id="tkNote" class="textarea" rows="3">${esc(preset.note || "")}</textarea></div>
+      <button class="btn btn-primary" data-action="create-ticket" data-client="${esc(preset.client || curRole().client || "Light")}">Send Ticket</button>`);
+  }
+
+  function openIntegrationsDrawer() {
+    openDrawer("HRMS & IMS Rules (v2 Requirements)", `
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div style="padding:12px;border:1px solid var(--brand-ring);background:var(--brand-soft);border-radius:14px"><div style="display:flex;justify-content:space-between"><b>1. Sheet DB Core</b><span class="badge badge-ok">${S.candidates_table.length} Candidates</span></div><div style="font-size:12px;color:var(--ink-2);margin-top:4px">Light (${S.client_tables.Light.length}) · Qapita (${S.client_tables.Qapita.length}) · Kutlerri (${S.client_tables.Kutlerri.length}) · Bench (${unassignedCandidates().length})</div></div>
+        <div style="padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:14px"><div style="display:flex;justify-content:space-between;align-items:center"><b>2. AntBox HRMS (Read-Only)</b><span class="badge badge-ok">HRMS → IMS</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Portal: <a href="https://people.theantbox.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand-deep);font-weight:600">https://people.theantbox.com/ ↗</a><br>Clocking &amp; Kutlerri leave happen on HRMS. IMS reads &amp; never modifies HRMS records (matched by Emp ID / work email).</div></div>
+        <div style="padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:14px"><div style="display:flex;justify-content:space-between"><b>3. Client Workflow Rules</b><span class="badge badge-blue">3 Clients</span></div><div style="font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5"><b>Light:</b> Task score · AM approves leave · Client Mgr→AM tool tickets.<br><b>Qapita:</b> Metrics sheet score · Client Mgr approves leave directly.<br><b>Kutlerri:</b> No IMS score (internal) · Leave via HRMS · Internal tools.</div></div>
+      </div>
+      <div><div style="font:700 13px/1.2 var(--font-display);margin-bottom:8px">Recent HRMS Read-Only Sync Events</div><div style="display:flex;flex-direction:column;gap:6px">${S.hrmsLog.slice(0,6).map(e => `<div style="padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:12px"><div style="display:flex;justify-content:space-between"><span class="mono" style="color:var(--brand-deep);font-weight:600">${e.id} · ${e.time}</span><span class="badge badge-neutral" style="font-size:10px;padding:1px 6px">${esc(e.dir)}</span></div><div>${esc(e.msg)}</div></div>`).join("")}</div></div>
+      <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:var(--muted)">Interactive DB prototype</span><button class="btn btn-sm" data-action="reset-demo">Reset Demo Data</button></div>`);
+  }
+
+  function openMyProfileDrawer() {
+    const r = curRole();
+    openDrawer("My Profile & Access Scope", `
+      <div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap in" style="width:60px;height:60px">${avatarSvg(r.av)}</div><div><div style="font:800 18px/1.2 var(--font-display)">${esc(r.name)}</div><div style="font-size:13px;color:var(--muted)">${esc(r.label)}</div></div></div>
+      <div style="background:var(--brand-soft);border:1px solid var(--brand-ring);border-radius:14px;padding:14px;font-size:13px"><b>Dashboard:</b> ${r.dashboard}<br><b>Access Scope:</b> ${esc(r.scope)}</div>`);
+  }
+
+  /* ======================== COMMAND PALETTE (⌘K) ======================== */
+  function openCmd() { $("#cmdBackdrop").classList.add("open"); const inp = $("#cmdInput"); inp.value = ""; renderCmdResults(""); setTimeout(() => inp.focus(), 20); }
+  function closeCmd() { $("#cmdBackdrop").classList.remove("open"); }
+  function renderCmdResults(q) {
+    const query = q.trim().toLowerCase(), matches = [];
+    allJoinedCandidates().filter(c => !c.client ? curRole().dashboard === "AntBox" : canSeeClient(c.client)).forEach(c => {
+      const hay = `${c.name} ${c.alias} ${c.client||"bench"} ${c.team} ${c.manager} ${c.iimManager}`.toLowerCase();
+      if (!query || hay.includes(query)) matches.push({
+        title: `${c.name}${c.alias ? ` (${c.alias})` : ""}`,
+        sub: `${c.client || "AntBox Bench"} · ${c.team} · Mgr: ${c.manager}${c.iimManager ? ` · IIM: ${c.iimManager}` : ""}`,
+        badge: c.client || "Bench", attr: `data-cmd-candidate="${c.id}"`
+      });
+    });
+    Object.entries(ROLES).forEach(([k, v]) => {
+      if (!query || `${v.name} ${v.label}`.toLowerCase().includes(query)) matches.push({ title: `Switch Persona → ${v.name}`, sub: v.label, badge: v.dashboard, attr: `data-cmd-role="${k}"` });
+    });
+    $("#cmdResults").innerHTML = matches.slice(0, 12).map(m => `<button class="cmd-item" ${m.attr}><div><div style="font-weight:600;font-size:13px">${esc(m.title)}</div><div style="font-size:11.5px;color:var(--muted)">${esc(m.sub)}</div></div><span class="badge badge-neutral">${esc(m.badge)}</span></button>`).join("") || `<div style="padding:20px;text-align:center;color:var(--muted)">No matches found</div>`;
+  }
+
+  function toast(msg) { const el = document.createElement("div"); el.className = "toast"; el.textContent = msg; $("#toastStack").append(el); setTimeout(() => el.remove(), 3000); }
+
+  function showPresencePop(cid, rect) {
+    const c = getCandidateJoined(cid); if (!c) return;
+    const full = canSeeFull(c), sc = full ? getScore(c, "daily") : null, pop = $("#presencePop");
+    pop.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <div style="width:40px;height:40px">${avatarSvg(c.av)}</div>
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${c.alias ? `Alias: <b>${esc(c.alias)}</b> · ` : ""}${esc(c.team)}</div>
+        </div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px">Mgr: <b>${esc(c.manager)}</b>${c.iimManager ? ` · IIM: <b style="color:var(--blue-ink)">${esc(c.iimManager)}</b>` : ""}</div>
+      ${full ? `<div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 9px;background:var(--paper);border-radius:10px"><span>${c.callingStatus ? c.callingStatus : c.status==="in"?"● Active "+c.clockIn:c.status==="leave"?"● On leave":"● Out"}</span><b class="mono">${sc == null ? "TBD" : sc + "%"}</b></div>`
+      : `<div style="font-size:11.5px;color:var(--muted)">Summary view only · Team private</div>`}`;
+    pop.style.left = Math.min(window.innerWidth - 300, Math.max(16, rect.left + rect.width / 2 - 142)) + "px";
+    pop.style.top = (rect.top > 165 ? rect.top - 140 : rect.bottom + 10) + "px";
+    pop.classList.add("show");
+  }
+  const hidePresencePop = () => $("#presencePop").classList.remove("show");
+
+  /* ======================== EVENTS ======================== */
+  document.addEventListener("click", e => {
+    const tabBtn = e.target.closest("[data-tab]"); if (tabBtn) { S.tab = tabBtn.dataset.tab; hidePresencePop(); return renderShell(); }
+    const floorBtn = e.target.closest("[data-floor-filter]"); if (floorBtn) { S.floorFilter = floorBtn.dataset.floorFilter; return renderShell(); }
+    const stBtn = e.target.closest("[data-status-filter]"); if (stBtn) { S.statusFilter = stBtn.dataset.statusFilter; return renderShell(); }
+    const perfP = e.target.closest("[data-perf-period]"); if (perfP) { S.perfPeriod = perfP.dataset.perfPeriod; return renderShell(); }
+    const dbT = e.target.closest("[data-db-table]"); if (dbT) { S.dbTable = dbT.dataset.dbTable; return renderShell(); }
+    const openCand = e.target.closest("[data-open-candidate]"); if (openCand) { hidePresencePop(); return openCandidateDrawer(openCand.dataset.openCandidate); }
+    const openStaff = e.target.closest("[data-open-staff]"); if (openStaff) { const p = S.antbox_table.find(a => a.name === openStaff.dataset.openStaff); return openDrawer("AntBox Core Team", `<div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap in" style="width:58px;height:58px">${avatarSvg(p.av)}</div><div><div style="font:800 18px/1.2 var(--font-display)">${esc(p.name)}</div><div style="font-size:13px;color:var(--muted)">${esc(p.role)}</div><div class="mono" style="font-size:11.5px;color:var(--subtle)">${esc(p.email)}</div></div></div><div style="font-size:13px"><b>Manages:</b> ${p.clientsManaged.join(", ")}</div><button class="btn btn-primary" data-action="quick-ticket-to" data-to="${esc(p.name)}">Send Ticket</button>`); }
+    const cmdCand = e.target.closest("[data-cmd-candidate]"); if (cmdCand) { closeCmd(); return openCandidateDrawer(cmdCand.dataset.cmdCandidate); }
+    const cmdRole = e.target.closest("[data-cmd-role]"); if (cmdRole) { closeCmd(); S.role = cmdRole.dataset.cmdRole; S.floorFilter = "all"; renderShell(); return toast("Switched persona to " + curRole().name); }
+    if (e.target === $("#drawerBackdrop")) return closeDrawer();
+    if (e.target === $("#cmdBackdrop")) return closeCmd();
+
+    const actEl = e.target.closest("[data-action]"); if (!actEl) return;
+    const act = actEl.dataset.action;
+    if (act === "close-drawer") return closeDrawer();
+    if (act === "open-cmd") return openCmd();
+    if (act === "open-integrations") return openIntegrationsDrawer();
+    if (act === "open-my-profile") return openMyProfileDrawer();
+    if (act === "open-new-ticket") return openNewTicketDrawer();
+    if (act === "open-deploy-bench") return openDeployBenchDrawer(actEl.dataset.client || "Kutlerri", actEl.dataset.cid || "");
+    if (act === "toast-msg") return toast(actEl.dataset.msg);
+    if (act === "zoom-in") { S.zoom = Math.min(1.16, +(S.zoom + 0.08).toFixed(2)); return renderShell(); }
+    if (act === "zoom-out") { S.zoom = Math.max(0.76, +(S.zoom - 0.08).toFixed(2)); return renderShell(); }
+    if (act === "jump-perf") { S.perfClient = actEl.dataset.client; S.tab = "Performance"; return renderShell(); }
+    if (act === "knock-desk") return toast(`Knocked on ${actEl.dataset.name}'s desk — ping delivered`);
+    if (act === "quick-ticket-to") return openNewTicketDrawer({ to: actEl.dataset.to, type: actEl.dataset.subject ? "Tool access" : "General", subject: actEl.dataset.subject || "" });
+    if (act === "request-seat") { const cid = actEl.dataset.client; return openNewTicketDrawer({ type: "New candidate", to: S.clients_meta[cid].am, client: cid, subject: `New intern request for ${actEl.dataset.team} (${cid})`, note: `Clicked open seat on Virtual HQ floor plan in ${cid} · ${actEl.dataset.team}.` }); }
+
+    if (act === "confirm-deploy-bench") {
+      const cid = $("#depCand").value, client = $("#depClient").value;
+      const team = $("#depTeam").value.trim() || "Launch Pod", manager = $("#depMgr").value.trim() || "Manager", alias = $("#depAlias").value.trim();
+      const cand = S.candidates_table.find(c => c.id === cid);
+      if (client === "Light") {
+        cand.actionItems = [{ id: cid+"-t0", text: "Complete Day-1 Light onboarding brief", done: true, reviewed: false, tag: "Onboarding" }, { id: cid+"-t1", text: "Shadow team workflow with " + manager, done: false, reviewed: false, tag: "Ramp" }];
+        cand.weeklyScore = 75; cand.monthlyScore = 75; cand.trend = [70,72,75,50];
+      } else if (client === "Qapita") {
+        cand.metrics = { calls: 25, demos: 2, followups: 14 }; cand.weeklyScore = 60; cand.monthlyScore = 60; cand.trend = [55,58,60,60];
+      }
+      S.client_tables[client].push({ candidateId: cid, alias, team, manager, iimManager: "", head: S.clients_meta[client].head, callingStatus: client==="Qapita"?"Ramping":"", cohort: client==="Qapita"?"Cohort 3 — New":"" });
+      if (!S.clients_meta[client].teamOrder.some(t => t.name === team)) S.clients_meta[client].teamOrder.push({ name: team, manager, seats: 4 });
+      closeDrawer();
+      renderShell();
+      return toast(`Deployed ${cand.name} into ${client} (${team}) — synced to Sheet DB & Floor Map`);
+    }
+
+    if (act === "export-csv") {
+      let csv = "";
+      if (S.dbTable === "Light") csv = "Alias,Real name,Team,Manager,IIM Manager,Head\n" + S.client_tables.Light.map(r => { const c = getCandidateJoined(r.candidateId); return [r.alias,c.name,r.team,r.manager,r.iimManager,r.head].map(v => `"${v}"`).join(","); }).join("\n");
+      else if (S.dbTable === "Qapita") csv = "Name,Email,Role,Cohort,Calling status,Team,Manager\n" + S.client_tables.Qapita.map(r => { const c = getCandidateJoined(r.candidateId); return [c.name,c.email,c.role,r.cohort,r.callingStatus,r.team,r.manager].map(v => `"${v}"`).join(","); }).join("\n");
+      else csv = "Client,Name,Alias,Team,Manager,IIM Manager,Head,Email\n" + allJoinedCandidates().map(c => [c.client||"AntBox Pool",c.name,c.alias,c.team,c.manager,c.iimManager,c.head,c.email].map(v => `"${v}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `antbox-${S.dbTable}.csv`; a.click();
+      return toast(`Exported antbox-${S.dbTable}.csv`);
+    }
+
+    if (act === "create-ticket") { const subj = $("#tkSubject").value.trim(); if (!subj) return toast("Enter a subject first."); const type = $("#tkType").value, to = $("#tkTo").value, note = $("#tkNote").value.trim() || "Raised via AntBox IMS.", now = new Date().toTimeString().slice(0,5); S.tickets.unshift({ id: "TK-"+S.ticketSeq++, type, subject: subj, by: meName(), to, client: actEl.dataset.client, status: "Open", priority: "Normal", created: "Just now", isReplacement: type==="Replacement", log: [{ at: now, by: meName(), msg: note }] }); closeDrawer(); S.tab = "Tickets"; renderShell(); return toast(`Ticket sent to ${to}`); }
+    if (act === "submit-remove-replace") { const c = getCandidateJoined(actEl.dataset.cid), cl = S.clients_meta[c.client], type = $("#rrType").value, reason = $("#rrReason").value.trim() || "Requested via profile", now = new Date().toTimeString().slice(0,5); S.tickets.unshift({ id: "TK-"+S.ticketSeq++, type, subject: `${type}: ${c.name}${c.alias?" ("+c.alias+")":""} · ${c.team}`, by: meName(), to: cl.am, client: c.client, status: "Open", priority: "High", created: "Just now", isReplacement: type==="Replacement", log: [{ at: now, by: meName(), msg: `Auto-raised from profile. Reason: ${reason}` }] }); closeDrawer(); S.tab = "Tickets"; renderShell(); return toast(`${type} ticket sent to ${cl.am}`); }
+    if (act === "reply-ticket") { const id = actEl.dataset.tkid, msg = $(`#rep-${id}`).value.trim(); if (!msg) return; S.tickets.find(t => t.id === id).log.push({ at: new Date().toTimeString().slice(0,5), by: meName(), msg }); renderShell(); return toast(`Reply added to ${id}`); }
+    if (act === "forward-ticket") { const id = actEl.dataset.tkid, target = $(`#fwd-${id}`).value, tk = S.tickets.find(t => t.id === id); tk.to = target; tk.status = "Forwarded"; tk.log.push({ at: new Date().toTimeString().slice(0,5), by: meName(), msg: `Forwarded to ${target}` }); renderShell(); return toast(`Forwarded ${id} to ${target}`); }
+    if (act === "confirm-forward-tool") { const id = actEl.dataset.tkid, tk = S.tickets.find(t => t.id === id); tk.to = "Neha Kapoor"; tk.status = "Forwarded"; tk.log.push({ at: new Date().toTimeString().slice(0,5), by: meName(), msg: "Confirmed tool access requirement. Forwarded to AntBox AM (Neha Kapoor)." }); renderShell(); return toast("Tool access confirmed & forwarded to Neha Kapoor"); }
+    if (act === "resolve-ticket") { const id = actEl.dataset.tkid, tk = S.tickets.find(t => t.id === id); tk.status = "Resolved"; tk.log.push({ at: new Date().toTimeString().slice(0,5), by: meName(), msg: "Resolved." }); renderShell(); return toast(`Ticket ${id} resolved`); }
+    if (act === "toggle-clock") { const c = S.candidates_table.find(x => x.id === actEl.dataset.cid), now = new Date().toTimeString().slice(0,5); if (c.status === "in") { c.status = "out"; c.clockOut = now; S.hrmsLog.unshift({ id: "EVT-"+S.evtSeq++, time: now, dir: "IMS → HRMS (API Write)", msg: `${c.name} (${c.empId}) clocked out via IMS` }); toast("Clocked out · Synced to HRMS"); } else { c.status = "in"; c.clockIn = now; c.clockOut = ""; S.hrmsLog.unshift({ id: "EVT-"+S.evtSeq++, time: now, dir: "IMS → HRMS (API Write)", msg: `${c.name} (${c.empId}) clocked in via IMS` }); toast("Clocked in · Synced to HRMS"); } return renderShell(); }
+    if (act === "simulate-hrms-webhook") { const c = S.candidates_table.find(x => x.id === actEl.dataset.cid), now = new Date().toTimeString().slice(0,5); c.status = c.status === "in" ? "out" : "in"; if (c.status==="in") { c.clockIn = now; c.clockOut = ""; } else c.clockOut = now; const evId = "EVT-"+S.evtSeq++; S.hrmsLog.unshift({ id: evId, time: now, dir: "people.theantbox.com → IMS", msg: `${c.name} (${c.empId}) ${c.status==="in"?"clocked in":"clocked out"} on people.theantbox.com` }); renderShell(); return toast(`Synced ${evId} from people.theantbox.com: ${c.status==="in"?"Clocked In":"Clocked Out"}`); }
+    if (act === "toggle-task") { const c = S.candidates_table.find(x => x.id === actEl.dataset.cid), item = c.actionItems.find(x => x.id === actEl.dataset.tid); item.done = !item.done; renderShell(); return toast(`Score updated to ${getScore(getCandidateJoined(c.id),"daily")}%`); }
+    if (act === "add-task") { const c = S.candidates_table.find(x => x.id === actEl.dataset.cid), text = $("#newTaskInput").value.trim(); if (!text) return toast("Enter an action item first."); c.actionItems.push({ id: "t"+Date.now(), text, done: false, reviewed: false, tag: "Daily" }); renderShell(); return toast("Action item logged"); }
+    if (act === "verify-task") { const c = S.candidates_table.find(x => x.id === actEl.dataset.cid), item = c.actionItems.find(x => x.id === actEl.dataset.tid); item.reviewed = !item.reviewed; renderShell(); return toast(item.reviewed ? "Action item verified" : "Sign-off removed"); }
+    if (act === "apply-leave") { const d = $("#lvDate").value, reason = $("#lvReason").value.trim(); if (!d || !reason) return toast("Add date and reason."); const c = getCandidateJoined(curRole().candidateId), cl = S.clients_meta[c.client], niceDate = new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short"}); S.leaves.unshift({ id: "lv"+Date.now(), candidateId: c.id, dates: niceDate, dayIdx: [4], reason, status: "Pending", managerChecked: false, decidedBy: "" }); renderShell(); return toast(cl.model==="Task-based"?`Leave sent to AntBox AM (${cl.am})`:`Leave sent directly to Qapita Manager`); }
+    if (act === "check-mgr") { S.leaves.find(x => x.id === actEl.dataset.lvid).managerChecked = true; renderShell(); return toast("Manager confirmation recorded"); }
+    if (act === "approve-leave" || act === "reject-leave") { const lv = S.leaves.find(x => x.id === actEl.dataset.lvid); lv.status = act==="approve-leave"?"Approved":"Rejected"; lv.decidedBy = meName(); renderShell(); return toast(`Leave ${lv.status.toLowerCase()}`); }
+    if (act === "flag-leave") { const lv = S.leaves.find(x => x.id === actEl.dataset.lvid), c = getCandidateJoined(lv.candidateId); return openNewTicketDrawer({ type: "General", to: "Neha Kapoor", client: c.client, subject: `Leave concern: ${c.name} (${lv.dates})`, note: `Flagging delivery conflict for ${c.team}.` }); }
+    if (act === "sync-metrics-sheet") { S.clients_meta.Qapita.sheetLastSync = "Just now (" + new Date().toTimeString().slice(0,5) + ")"; renderShell(); return toast("Pulled latest Qapita Metrics Sheet"); }
+    if (act === "reset-demo") { const prev = S.role; S = createInitialState(); S.role = prev; closeDrawer(); renderShell(); return toast("Reset to initial Sheet DB state"); }
+  });
+
+  document.addEventListener("change", e => {
+    if (e.target.id === "roleSelect") { S.role = e.target.value; S.floorFilter = "all"; closeDrawer(); renderShell(); toast(`Viewing as ${curRole().name}`); }
+    if (e.target.id === "perfClientFilter") { S.perfClient = e.target.value; S.perfTeam = "all"; renderShell(); }
+    if (e.target.id === "perfTeamFilter") { S.perfTeam = e.target.value; renderShell(); }
+    if (e.target.id === "depClient") {
+      const cl = e.target.value;
+      $("#depTeam").value = cl==="Light"?"CSM":cl==="Qapita"?"Qapita Calling Team":"Kutlerri Launch Pod";
+      $("#depMgr").value = cl==="Light"?"Kristine":cl==="Qapita"?"Qapita Manager":"Kutlerri Lead";
+    }
+    if (e.target.dataset.reassignAm) { S.clients_meta[e.target.dataset.reassignAm].am = e.target.value; renderShell(); toast(`Assigned ${e.target.value} to ${e.target.dataset.reassignAm}`); }
+    if (e.target.dataset.metricEdit) {
+      const [cid, key] = e.target.dataset.metricEdit.split("|"), c = S.candidates_table.find(x => x.id === cid);
+      c.metrics[key] = Math.max(0, Number(e.target.value) || 0);
+      const qRow = S.client_tables.Qapita.find(r => r.candidateId === cid);
+      if (qRow && qRow.callingStatus === "Not started" && c.metrics[key] > 0) qRow.callingStatus = "Ramping";
+      renderShell(); toast(`${c.name}'s score recalculated to ${getScore(getCandidateJoined(cid),"daily")}%`);
+    }
+  });
+
+  document.addEventListener("input", e => {
+    if (e.target.id === "floorSearch") { S.searchQuery = e.target.value; renderShell(); const inp = $("#floorSearch"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+    if (e.target.id === "dbSearch") { S.dbSearch = e.target.value; renderShell(); const inp = $("#dbSearch"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+    if (e.target.id === "cmdInput") renderCmdResults(e.target.value);
+  });
+
+  document.addEventListener("mouseover", e => { const desk = e.target.closest("[data-hover-candidate]"); if (desk) showPresencePop(desk.dataset.hoverCandidate, desk.getBoundingClientRect()); });
+  document.addEventListener("mouseout", e => { if (e.target.closest("[data-hover-candidate]")) hidePresencePop(); });
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#cmdBackdrop").classList.contains("open") ? closeCmd() : openCmd(); }
+    if (e.key === "Escape") { closeCmd(); closeDrawer(); }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("role") && ROLES[params.get("role")]) S.role = params.get("role");
+  if (params.get("tab")) S.tab = params.get("tab");
+  renderShell();
+  if (params.get("drawer")) openCandidateDrawer(params.get("drawer"));
+})();
+</script>
+</body>
+</html>

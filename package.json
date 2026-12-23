@@ -1,0 +1,25 @@
+{
+  "name": "antbox-ims",
+  "version": "2.0.0",
+  "description": "AntBox Intern Management System — Roam-inspired Cloud HQ, Work-Email Auth, Relational SQLite DB, and Two-Way AntBox People HRMS Sync",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs",
+    "seed": "node db/seed.mjs",
+    "reset-db": "node db/seed.mjs --reset",
+    "test": "node --test tests/api.test.mjs"
+  },
+  "keywords": [
+    "antbox",
+    "ims",
+    "roam",
+    "sqlite",
+    "hrms",
+    "vercel"
+  ],
+  "license": "PRIVATE"
+}
