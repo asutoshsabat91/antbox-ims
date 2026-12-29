@@ -81,7 +81,8 @@ export function createRequestHandler({ dbPath = DEFAULT_DB_PATH, serveStatic = t
         await ensureReady();
         const db = getDb(dbPath);
         const persona = await resolveSession(req, db);
-        if (!persona && !PUBLIC_API_ROUTES.has(url.pathname)) {
+        const isPublicAvatar = url.pathname.startsWith("/api/avatar/");
+        if (!persona && !PUBLIC_API_ROUTES.has(url.pathname) && !isPublicAvatar) {
           res.writeHead(401, { "Content-Type": "application/json; charset=utf-8" });
           return res.end(JSON.stringify({ authenticated: false, error: "Please sign in with your work email." }));
         }

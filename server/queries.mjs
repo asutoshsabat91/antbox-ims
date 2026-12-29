@@ -1,5 +1,12 @@
 import { attachScores, DEFAULT_QAPITA_STANDARDS } from "./scoring.mjs";
 
+export function toPublicAvatarUrl(rawUrl, kind, id) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  if (s.startsWith("data:image/")) return `/api/avatar/${kind}/${encodeURIComponent(id)}`;
+  return s;
+}
+
 export async function getAppState(db) {
   const rows = await db.all("SELECT key, value FROM app_state");
   const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
@@ -143,7 +150,7 @@ export async function fetchAllCandidatesJoined(db) {
     email: r.email,
     role: r.role,
     av: Number(r.avatar_seed || 0),
-    avatarUrl: r.avatar_url || "",
+    avatarUrl: toPublicAvatarUrl(r.avatar_url, "candidate", r.id),
     status: r.hrms_status,
     clockIn: r.clock_in || "",
     clockOut: r.clock_out || "",
@@ -203,7 +210,7 @@ export async function fetchClientsWithTeams(db) {
     leavePolicy: cl.leave_policy,
     toolAccessPolicy: cl.tool_access_policy,
     teams: teams.filter(t => t.client_id === cl.id).map(t => ({
-      id: t.id, name: t.name, manager: t.manager_name, managerEmail: t.manager_email, managerAvatarUrl: t.manager_avatar_url || "", seats: Number(t.seats)
+      id: t.id, name: t.name, manager: t.manager_name, managerEmail: t.manager_email, managerAvatarUrl: toPublicAvatarUrl(t.manager_avatar_url, "team", t.id), seats: Number(t.seats)
     }))
   }));
 }
@@ -220,7 +227,7 @@ export async function fetchAntBoxUsers(db) {
     role: u.role,
     title: u.title,
     av: Number(u.avatar_seed || 12),
-    avatarUrl: u.avatar_url || "",
+    avatarUrl: toPublicAvatarUrl(u.avatar_url, "staff", u.id),
     status: u.status,
     clockIn: u.clock_in || "09:00",
     clockOut: u.clock_out || "",

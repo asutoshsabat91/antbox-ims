@@ -5,7 +5,7 @@ import {
 } from "../auth.mjs";
 import {
   getAppState, fetchQapitaStandards, fetchQapitaDumps,
-  fetchAllCandidatesJoined, fetchClientsWithTeams, fetchAntBoxUsers
+  fetchAllCandidatesJoined, fetchClientsWithTeams, fetchAntBoxUsers, toPublicAvatarUrl
 } from "../queries.mjs";
 import { getHrmsConfigPublic } from "../hrms-connector.mjs";
 import { syncFromAntBoxPeopleDb } from "../hrms-db-bridge.mjs";
@@ -14,10 +14,10 @@ import { HttpError } from "../router.mjs";
 export function registerFloorRoutes(router) {
   router.get("/api/auth/directory", async ({ db }) => {
     const [abx, mgrs, cands] = await Promise.all([
-      db.all("SELECT name, email, role, title, avatar_seed AS av, avatar_url FROM antbox_users ORDER BY id"),
-      db.all("SELECT DISTINCT manager_name AS name, manager_email AS email, manager_avatar_url AS avatar_url, client_id AS client FROM client_teams WHERE manager_email != '' ORDER BY client_id, manager_name"),
+      db.all("SELECT id, name, email, role, title, avatar_seed AS av, avatar_url FROM antbox_users ORDER BY id"),
+      db.all("SELECT MIN(id) AS id, manager_name AS name, manager_email AS email, MAX(manager_avatar_url) AS avatar_url, client_id AS client FROM client_teams WHERE manager_email != '' GROUP BY client_id, manager_name, manager_email ORDER BY client_id, manager_name"),
       db.all(`
-        SELECT c.name, c.email, d.client_email AS client_email, d.alias, d.client_id AS client, t.name AS team, c.avatar_seed AS av, c.avatar_url
+        SELECT c.id, c.name, c.email, d.client_email AS client_email, d.alias, d.client_id AS client, t.name AS team, c.avatar_seed AS av, c.avatar_url
         FROM candidates c
         LEFT JOIN client_deployments d ON d.candidate_id = c.id
         LEFT JOIN client_teams t ON t.id = d.team_id
@@ -29,9 +29,9 @@ export function registerFloorRoutes(router) {
       ok: true,
       counts: { antbox: abx.length, managers: mgrs.length + 1, candidates: cands.length },
       accounts: [
-        ...abx.map(u => ({ name: u.name, email: u.email, group: "AntBox", badge: u.role === "admin" ? "Admin" : "AM", sub: u.title, av: Number(u.av), avatarUrl: u.avatar_url || "" })),
+        ...abx.map(u => ({ name: u.name, email: u.email, group: "AntBox", badge: u.role === "admin" ? "Admin" : "AM", sub: u.title, av: Number(u.av), avatarUrl: toPublicAvatarUrl(u.avatar_url, "staff", u.id) })),
         { name: "Ron", email: "ron@light.inc", group: "Managers", badge: "Light Head", sub: "All 8 Light Teams", av: 15, avatarUrl: "" },
-        ...mgrs.map(m => ({ name: m.name, email: m.email, group: "Managers", badge: `${m.client} Mgr`, sub: `${m.client} Manager`, av: 16, avatarUrl: m.avatar_url || "" })),
+        ...mgrs.map(m => ({ name: m.name, email: m.email, group: "Managers", badge: `${m.client} Mgr`, sub: `${m.client} Manager`, av: 16, avatarUrl: toPublicAvatarUrl(m.avatar_url, "team", m.id) })),
         ...cands.map(c => ({
           name: c.name,
           email: c.email,
@@ -40,7 +40,7 @@ export function registerFloorRoutes(router) {
           badge: c.alias || (c.client || "Pool"),
           sub: c.client ? `${c.client} · ${c.team}` : "Available Pool",
           av: Number(c.av),
-          avatarUrl: c.avatar_url || ""
+          avatarUrl: toPublicAvatarUrl(c.avatar_url, "candidate", c.id)
         }))
       ]
     };

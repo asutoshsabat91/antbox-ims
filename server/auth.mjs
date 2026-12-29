@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
 
+function publicAv(raw, kind, id) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  return s.startsWith("data:image/") ? `/api/avatar/${kind}/${encodeURIComponent(id)}` : s;
+}
+
 const SECRET = process.env.SESSION_SECRET || "antbox-ims-dev-session-secret";
 const SESSION_COOKIE = "antbox_session";
 const PERSONA_COOKIE = "antbox_persona";
@@ -124,7 +130,7 @@ export async function resolveUserByEmail(db, rawEmail) {
         name: abx.name,
         email: abx.email,
         av: abx.avatar_seed,
-        avatarUrl: abx.avatar_url || "",
+        avatarUrl: publicAv(abx.avatar_url, "staff", abx.id),
         isAdmin: true
       };
     }
@@ -138,7 +144,7 @@ export async function resolveUserByEmail(db, rawEmail) {
       label: `AntBox AM · ${managed.join(" & ") || "Clients"} (${abx.name})`,
       dashboard: "AntBox",
       av: abx.avatar_seed,
-      avatarUrl: abx.avatar_url || "",
+      avatarUrl: publicAv(abx.avatar_url, "staff", abx.id),
       amUserId: abx.id,
       scope: `${managed.join(" & ") || "Assigned clients"} Account Manager`,
       tabs: ["Live Floor", "Health", "Directory", "Performance", "Attendance", "Leave", "Tickets"]
@@ -172,7 +178,7 @@ export async function resolveUserByEmail(db, rawEmail) {
       label: `${clientId} Manager · ${teamNames.join(" & ")}`,
       dashboard: "Client",
       av: mgrName === "Kristine" ? 16 : mgrName === "Rasmus" ? 17 : 15,
-      avatarUrl: mgrTeams[0].manager_avatar_url || "",
+      avatarUrl: publicAv(mgrTeams[0].manager_avatar_url, "team", mgrTeams[0].id),
       client: clientId,
       teams: clientId === "Kutlerri" ? "ALL" : teamNames,
       scope: `${teamNames.join(" & ")} Manager`,
@@ -202,7 +208,7 @@ export async function resolveUserByEmail(db, rawEmail) {
         : `Intern · ${cand.client_id} ${cand.team_name}${cand.alias ? ` (${cand.alias})` : ""}`,
       dashboard: "Candidate",
       av: cand.avatar_seed,
-      avatarUrl: cand.avatar_url || "",
+      avatarUrl: publicAv(cand.avatar_url, "candidate", cand.id),
       candidateId: cand.id,
       client: cand.client_id || null,
       teams: cand.client_id === "Qapita" ? "ALL" : (cand.team_name ? [cand.team_name] : []),

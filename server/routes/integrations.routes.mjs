@@ -230,6 +230,41 @@ export function registerIntegrationRoutes(router) {
     return { ok: true, sheetLastSync: stamp };
   });
 
+  router.get("/api/avatar/:kind/:id", async ({ db, params, res }) => {
+    const { kind, id } = params;
+    let raw = "";
+    if (kind === "candidate") {
+      const row = await db.get("SELECT avatar_url FROM candidates WHERE id = ?", id);
+      raw = row?.avatar_url || "";
+    } else if (kind === "staff") {
+      const row = await db.get("SELECT avatar_url FROM antbox_users WHERE id = ?", id);
+      raw = row?.avatar_url || "";
+    } else if (kind === "team") {
+      const row = await db.get("SELECT manager_avatar_url FROM client_teams WHERE id = ?", id);
+      raw = row?.manager_avatar_url || "";
+    }
+    if (!raw) {
+      res.writeHead(404);
+      return res.end();
+    }
+    const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s.exec(raw);
+    if (m) {
+      const buf = Buffer.from(m[2], "base64");
+      res.writeHead(200, {
+        "Content-Type": m[1],
+        "Content-Length": buf.length,
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
+      });
+      return res.end(buf);
+    }
+    if (/^https?:\/\//i.test(raw)) {
+      res.writeHead(302, { Location: raw, "Cache-Control": "public, max-age=3600" });
+      return res.end();
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
   router.post("/api/photos/sync", async ({ db, persona, body }) => {
     if (persona.dashboard !== "AntBox") {
       throw new HttpError(403, "Only AntBox leadership can sync work email profile photos.");
