@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { esc, ICONS, TAB_LABELS, iconSvg, avatarSvg, taskStatusLabel } from "./components.js";
+import { esc, ICONS, TAB_LABELS, iconSvg, uiIcon, avatarSvg, taskStatusLabel } from "./components.js";
 import {
   renderLoginScreen, setLoginDirectory, setLoginGroup,
   findDirectoryMatch, renderMatchHint
@@ -79,24 +79,24 @@ function showPresencePop(cid, rect) {
   const pop = $("#presencePop");
   const activeTask = c.actionItems?.find(i => i.status === "in_progress");
   pop.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-      <div style="width:40px;height:40px">${avatarSvg(c.av)}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">
+      <div style="width:38px;height:38px;flex:none">${avatarSvg(c.av, c.name)}</div>
       <div style="min-width:0">
-        <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
-        <div style="font-size:11.5px;color:var(--muted)">${c.alias ? `Alias: <b>${esc(c.alias)}</b> · ` : ""}${esc(c.team)}</div>
+        <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
+        <div style="font-size:11.5px;color:var(--muted)">${c.alias ? `${esc(c.alias)} · ` : ""}${esc(c.team)}</div>
       </div>
     </div>
-    <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px">Manager: <b>${esc(c.manager)}</b>${c.iimManager ? ` · IIM: <b style="color:var(--blue-ink)">${esc(c.iimManager)}</b>` : ""}</div>
+    <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:7px">Manager: <b>${esc(c.manager)}</b>${c.iimManager ? ` · IIM: <b>${esc(c.iimManager)}</b>` : ""}</div>
     ${c.fullAccess ? `
-      <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 9px;background:var(--paper);border-radius:10px">
-        <span>${c.callingStatus ? c.callingStatus : c.status === "in" ? "● Started " + c.clockIn : c.status === "leave" ? "● On leave" : "● Ended day"}</span>
-        <b>${c.dailyScore == null ? "Internal" : c.dailyScore + "%"}</b>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:6px 9px;background:var(--paper);border:1px solid var(--line);border-radius:7px">
+        <span style="display:inline-flex;align-items:center;gap:6px"><span class="seg-dot" style="background:${c.status === "in" ? "var(--ok)" : c.status === "leave" ? "var(--warn)" : "var(--subtle)"}"></span>${c.callingStatus ? esc(c.callingStatus) : c.status === "in" ? "In since " + esc(c.clockIn || "09:00") : c.status === "leave" ? "On leave" : "Ended day"}</span>
+        <b class="mono">${c.dailyScore == null ? "Internal" : c.dailyScore + "%"}</b>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:5px">Shift: <b>${esc(c.shiftLabel || "2:00 – 10:00 PM")}</b> · Paid ${c.paidLeaveBalance ?? 8.5}d</div>
-      ${activeTask ? `<div style="font-size:11px;color:var(--brand-deep);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Working on: ${esc(activeTask.text)}</div>` : ""}
+      <div style="font-size:11px;color:var(--muted);margin-top:6px">Shift: ${esc(c.shiftLabel || "2:00 – 10:00 PM")} · Paid ${c.paidLeaveBalance ?? 8.5}d</div>
+      ${activeTask ? `<div style="font-size:11px;color:var(--ink-2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Current task: ${esc(activeTask.text)}</div>` : ""}
     ` : `<div style="font-size:11.5px;color:var(--muted)">Private to their team</div>`}`;
-  pop.style.left = Math.min(window.innerWidth - 300, Math.max(16, rect.left + rect.width / 2 - 142)) + "px";
-  pop.style.top = (rect.top > 195 ? rect.top - 170 : rect.bottom + 10) + "px";
+  pop.style.left = Math.min(window.innerWidth - 296, Math.max(16, rect.left + rect.width / 2 - 138)) + "px";
+  pop.style.top = (rect.top > 195 ? rect.top - 165 : rect.bottom + 10) + "px";
   pop.classList.add("show");
 }
 const hidePresencePop = () => $("#presencePop").classList.remove("show");
@@ -132,7 +132,7 @@ function render() {
     let badge = "";
     if (t === "Tickets" && openTkCount) badge = `<span class="nav-pill alert">${openTkCount}</span>`;
     if (t === "Leave" && pendingLvCount) badge = `<span class="nav-pill">${pendingLvCount}</span>`;
-    if (t === "Live Floor") badge = `<span class="nav-pill" style="background:var(--ok-soft);color:var(--ok-ink)">● ${active.length}</span>`;
+    if (t === "Live Floor") badge = `<span class="nav-pill">${active.length}</span>`;
     if (t === "Directory") badge = `<span class="nav-pill">${DATA.counts.totalCandidates}</span>`;
     return `<button class="nav-btn ${UI.tab === t ? "active" : ""}" data-tab="${t}">${iconSvg(ICONS[t] || ICONS["Live Floor"])}<span>${TAB_LABELS[t] || t}</span>${badge}</button>`;
   }).join("");
@@ -143,34 +143,34 @@ function render() {
       <span class="live-dot"><i></i>${active.length}/${deployed.length}</span>
     </div>
     ${myCand || myStaff ? `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px;padding:7px 9px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;background:var(--paper);border:1px solid var(--line);border-radius:7px">
         <div style="font-size:11.5px;line-height:1.25">
-          <b style="color:${myStatus === "in" ? "var(--ok-ink)" : "var(--muted)"}">${myStatus === "in" ? "● Working" : "○ Off duty"}</b>
-          <div style="font-size:10.5px;color:var(--muted)">${myStatus === "in" ? (myClockIn || "Active") : "Synced"}</div>
+          <b style="color:${myStatus === "in" ? "var(--ok-ink)" : "var(--muted)"}">${myStatus === "in" ? "Working" : "Off duty"}</b>
+          <div class="mono" style="font-size:10.5px;color:var(--muted)">${myStatus === "in" ? (myClockIn || "Active") : "Synced"}</div>
         </div>
-        <button class="btn btn-sm ${myStatus === "in" ? "" : "btn-ok"}" style="padding:4px 9px;font-size:11px" data-action="clock-self">${myStatus === "in" ? "End Day" : "Start Day"}</button>
+        <button class="btn btn-sm ${myStatus === "in" ? "" : "btn-ok"}" style="padding:4px 8px;font-size:11px" data-action="clock-self">${myStatus === "in" ? "End Day" : "Start Day"}</button>
       </div>` : ""}
     <div class="pulse-avatars">
-      ${deployed.slice(0, 10).map(c => `<button class="mini-av ${c.status}" data-open-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""}">${avatarSvg(c.av)}</button>`).join("")}
-      ${deployed.length > 10 ? `<span style="font-size:11px;color:var(--muted);padding-left:4px">+${deployed.length - 10}</span>` : ""}
+      ${deployed.slice(0, 10).map(c => `<button class="mini-av ${c.status}" data-open-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""}">${avatarSvg(c.av, c.name)}</button>`).join("")}
+      ${deployed.length > 10 ? `<span class="mono" style="font-size:10.5px;color:var(--muted);padding-left:4px">+${deployed.length - 10}</span>` : ""}
     </div>`;
 
   const pillBtn = $("#hrmsPillBtn");
   if (pillBtn) {
     const isLive = DATA.hrmsConfig?.liveDbConnected || DATA.hrmsConfig?.lastProbeStatus === "connected_live";
-    pillBtn.innerHTML = `<span class="live-dot"><i></i>AntBox People</span><span style="font-size:11px;font-weight:600;color:${isLive ? "var(--ok-ink)" : "var(--brand-deep)"}">${isLive ? "Live" : "Connected"}</span>`;
+    pillBtn.innerHTML = `<span class="live-dot"><i></i>AntBox People</span><span class="sync-state">${isLive ? "Live" : "Connected"}</span>`;
   }
 
-  $("#meCard").innerHTML = `<div class="mini-av ${myStatus}" style="width:34px;height:34px;flex:none">${avatarSvg(r.av)}</div><div class="me-meta"><div class="me-name">${esc(r.name)}</div><div class="me-role">${esc(r.email || r.dashboard)}</div></div><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>`;
+  $("#meCard").innerHTML = `<div class="mini-av ${myStatus}" style="width:32px;height:32px;flex:none">${avatarSvg(r.av, r.name)}</div><div class="me-meta"><div class="me-name">${esc(r.name)}</div><div class="me-role">${esc(r.email || r.dashboard)}</div></div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg>`;
 
   const titles = {
     "Live Floor": "Live Floor",
-    Health: "Clients Overview",
+    Health: "Clients",
     Directory: "People Directory",
     Performance: "Performance",
     Attendance: "Attendance & Time",
     Leave: "Time Off",
-    Tickets: "Requests & Support",
+    Tickets: "Requests",
     "My day": `${greetingByHour()}, ${r.name.split(" ")[0]}`
   };
   $("#pageTitle").textContent = titles[UI.tab] || UI.tab;
@@ -196,24 +196,25 @@ function render() {
   if (UI.tab === "Live Floor") {
     dock.style.display = "flex";
     dock.className = "roam-dock" + (isRoamDark ? " roam-dark-dock" : "");
+    const presColor = UI.myPresence === "Available" ? "#34B37A" : UI.myPresence === "Focus" ? "#D15129" : "#D49A3A";
     dock.innerHTML = `
-      <button class="btn btn-sm" data-action="open-my-profile" style="padding:4px 10px 4px 4px">
-        <span class="mini-av ${myStatus}" style="width:26px;height:26px">${avatarSvg(r.av)}</span>
+      <button class="btn btn-sm" data-action="open-my-profile" style="padding:3.5px 9px 3.5px 4px">
+        <span class="mini-av ${myStatus}" style="width:24px;height:24px">${avatarSvg(r.av, r.name)}</span>
         <span>${esc(r.name.split(" ")[0])}</span>
       </button>
-      <button class="btn btn-sm" data-action="cycle-presence" title="Change availability">${UI.myPresence === "Available" ? "🟢" : UI.myPresence === "Focus" ? "🟣" : "🟠"} ${UI.myPresence}</button>
+      <button class="btn btn-sm" data-action="cycle-presence" title="Change availability"><span class="seg-dot" style="background:${presColor}"></span>${UI.myPresence}</button>
       <div class="dock-divider"></div>
-      <button class="dock-media-btn ${UI.micOn ? "on" : "muted"}" data-action="toggle-mic" title="${UI.micOn ? "Mute Mic" : "Unmute Mic"}">${UI.micOn ? "🎙" : "🔇"}</button>
-      <button class="dock-media-btn ${UI.camOn ? "on" : ""}" data-action="toggle-cam" title="${UI.camOn ? "Stop Video" : "Start Video"}">📹</button>
-      <button class="dock-media-btn ${UI.screenOn ? "on" : ""}" data-action="toggle-screen" title="Share Screen">🖥</button>
+      <button class="dock-media-btn ${UI.micOn ? "on" : "muted"}" data-action="toggle-mic" title="${UI.micOn ? "Mute microphone" : "Unmute microphone"}">${uiIcon(UI.micOn ? "mic" : "micOff", 15)}</button>
+      <button class="dock-media-btn ${UI.camOn ? "on" : ""}" data-action="toggle-cam" title="${UI.camOn ? "Stop camera" : "Start camera"}">${uiIcon(UI.camOn ? "video" : "videoOff", 15)}</button>
+      <button class="dock-media-btn ${UI.screenOn ? "on" : ""}" data-action="toggle-screen" title="Share screen">${uiIcon("screen", 15)}</button>
       <div class="dock-divider"></div>
       ${UI.activeRoom
-        ? `<span class="badge badge-brand" style="display:inline-flex;align-items:center"><span class="eq-bars"><i></i><i></i><i></i></span>${esc(UI.activeRoom)}</span><button class="btn btn-sm btn-danger" data-action="leave-room">Leave</button>`
-        : `<span class="badge badge-ok tnum">● ${active.length} Online</span>`}
+        ? `<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:0 4px"><span class="eq-bars"><i></i><i></i><i></i></span>${esc(UI.activeRoom)}</span><button class="btn btn-sm btn-danger" data-action="leave-room">Leave</button>`
+        : `<span class="mono" style="font-size:11.5px;padding:0 5px;color:${isRoamDark ? "#9CA3B0" : "var(--muted)"}">${active.length} online</span>`}
       <div class="dock-divider"></div>
       ${myCand || myStaff ? `<button class="btn btn-sm ${myStatus === "in" ? "" : "btn-ok"}" data-action="clock-self">${myStatus === "in" ? "End Day" : "Start Day"}</button>` : ""}
-      <div class="zoom-pill"><button data-action="zoom-out">−</button><span>${Math.round(UI.zoom * 100)}%</span><button data-action="zoom-in">+</button></div>
-      <button class="btn btn-sm btn-primary" data-action="open-new-ticket">+ Request</button>`;
+      <div class="zoom-pill"><button data-action="zoom-out" aria-label="Zoom out">−</button><span>${Math.round(UI.zoom * 100)}%</span><button data-action="zoom-in" aria-label="Zoom in">+</button></div>
+      <button class="btn btn-sm btn-primary" data-action="open-new-ticket">Request</button>`;
   } else {
     dock.style.display = "none";
   }
@@ -224,11 +225,8 @@ async function refresh() {
     DATA = await api.bootstrap();
     render();
   } catch (err) {
-    if (err.status === 401) {
-      await showLoginPage();
-    } else {
-      throw err;
-    }
+    if (err.status === 401) await showLoginPage();
+    else throw err;
   }
 }
 
@@ -289,7 +287,7 @@ document.addEventListener("click", e => {
   const openCand = e.target.closest("[data-open-candidate]"); if (openCand) { hidePresencePop(); return openCandidateDrawer(DATA, openCand.dataset.openCandidate); }
   const openStaff = e.target.closest("[data-open-staff]"); if (openStaff) {
     const p = DATA.antboxUsers.find(a => a.name === openStaff.dataset.openStaff);
-    return openDrawer("AntBox Team", `<div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap ${p.status}" style="width:58px;height:58px">${avatarSvg(p.av)}</div><div><div style="font:800 18px/1.2 var(--font-display)">${esc(p.name)}</div><div style="font-size:13px;color:var(--muted)">${esc(p.title)}</div><div style="font-size:12px;color:var(--subtle)">${esc(p.email)}</div></div></div><div style="font-size:13px"><b>Manages:</b> ${p.clientsManaged.join(", ")}</div><button class="btn btn-primary" data-action="quick-ticket-to" data-to="${esc(p.name)}">Send Request</button>`);
+    return openDrawer("AntBox Team", `<div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap ${p.status}" style="width:54px;height:54px">${avatarSvg(p.av, p.name)}</div><div><div style="font:700 17px/1.2 var(--font-display)">${esc(p.name)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(p.title)}</div><div style="font-size:12px;color:var(--subtle)">${esc(p.email)}</div></div></div><div style="font-size:13px"><b>Manages:</b> ${p.clientsManaged.join(", ")}</div><button class="btn btn-primary" data-action="quick-ticket-to" data-to="${esc(p.name)}">Send Request</button>`);
   }
   const cmdCand = e.target.closest("[data-cmd-candidate]"); if (cmdCand) { closeCmd(); return openCandidateDrawer(DATA, cmdCand.dataset.cmdCandidate); }
   const cmdRole = e.target.closest("[data-cmd-role]"); if (cmdRole) {
@@ -298,7 +296,7 @@ document.addEventListener("click", e => {
       await api.switchPersona(cmdRole.dataset.cmdRole);
       UI.floorFilter = "all";
       await refresh();
-      toast(`Now previewing as ${DATA.persona.name}`);
+      toast(`Viewing as ${DATA.persona.name}`);
     });
   }
   if (e.target === $("#drawerBackdrop")) return closeDrawer();
@@ -339,7 +337,7 @@ document.addEventListener("click", e => {
   if (act === "join-room") { UI.activeRoom = actEl.dataset.room; render(); return toast(`Joined ${UI.activeRoom}`); }
   if (act === "leave-room") { const prev = UI.activeRoom; UI.activeRoom = null; render(); return toast(`Left ${prev}`); }
   if (act === "jump-perf") { UI.perfClient = actEl.dataset.client; UI.tab = "Performance"; return render(); }
-  if (act === "knock-desk") return toast(`Sent a quick wave to ${actEl.dataset.name}`);
+  if (act === "knock-desk") return toast(`Sent a ping to ${actEl.dataset.name}`);
   if (act === "quick-ticket-to") return openNewTicketDrawer(DATA, { to: actEl.dataset.to, client: actEl.dataset.client, type: actEl.dataset.subject ? "Tool access" : "General", subject: actEl.dataset.subject || "" });
   if (act === "request-seat") {
     const cid = actEl.dataset.client;
@@ -384,7 +382,7 @@ document.addEventListener("click", e => {
   if (act === "import-hrms-bulk") {
     return runAction(async () => {
       const raw = $("#hrmsImportText").value.trim();
-      if (!raw) return toast("Please paste exported attendance rows first.", true);
+      if (!raw) return toast("Please paste attendance rows first.", true);
       const payload = raw.startsWith("[") || raw.startsWith("{") ? { json: raw } : { csv: raw };
       const res = await api.importHrmsBulk(payload);
       await refresh();
@@ -405,7 +403,7 @@ document.addEventListener("click", e => {
       const res = await api.addCandidate({ name, email: $("#newCandEmail").value.trim(), empId: $("#newCandEmpId").value.trim() });
       closeDrawer();
       await refresh();
-      toast(`${res.name} added to the Available Pool`);
+      toast(`${res.name} added to Available Pool`);
     });
   }
   if (act === "confirm-deploy-bench") {
@@ -484,7 +482,7 @@ document.addEventListener("click", e => {
     return runAction(async () => {
       await api.resolveTicket(actEl.dataset.tkid);
       await refresh();
-      toast("Request marked as resolved");
+      toast("Request resolved");
     });
   }
   if (act === "set-task-status") {
@@ -527,7 +525,7 @@ document.addEventListener("click", e => {
       }));
       await api.updateQapitaStandards(standards);
       await refresh();
-      toast("Qapita target benchmarks updated");
+      toast("Qapita targets updated");
     });
   }
   if (act === "submit-qapita-dump") {
@@ -592,7 +590,7 @@ document.addEventListener("change", e => {
       UI.floorFilter = "all";
       closeDrawer();
       await refresh();
-      toast(`Previewing as ${DATA.persona.name}`);
+      toast(`Viewing as ${DATA.persona.name}`);
     });
   }
   if (e.target.id === "perfClientFilter") { UI.perfClient = e.target.value; UI.perfTeam = "all"; return render(); }
