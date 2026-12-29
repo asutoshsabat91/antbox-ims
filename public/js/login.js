@@ -23,6 +23,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
   });
 
   const matched = findDirectoryMatch(emailValue);
+  const photoFor = name => DIRECTORY.find(a => a.name.toLowerCase().startsWith(name.toLowerCase()))?.avatarUrl || "";
 
   container.innerHTML = `
     <div class="login-shell">
@@ -71,7 +72,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
                 <span class="lp-live-pill"><span class="eq-bars"><i></i><i></i><i></i></span>Live</span>
               </div>
               <div class="lp-avs">
-                ${[["Piyush Pandey", "Philips P", 9], ["Sheikh Asif", "Aaron A", 10], ["Suhani Dwivedi", "Sky D", 11], ["Md Zaid", "Zac M", 12]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full)}</div><span>${short}</span></div>`).join("")}
+                ${[["Piyush Pandey", "Philips P", 9], ["Sheikh Asif", "Aaron A", 10], ["Suhani Dwivedi", "Sky D", 11], ["Md Zaid", "Zac M", 12]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full, photoFor(full))}</div><span>${short}</span></div>`).join("")}
               </div>
             </div>
             <div class="lp-room">
@@ -80,7 +81,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
                 <span class="lp-chip">Drop In</span>
               </div>
               <div class="lp-avs">
-                ${[["Shinjini Majumdar", "Sydney", 0], ["Smriti Rajgopal", "Sasha", 1], ["Rojalini Panda", "Rosa", 2]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full)}</div><span>${short}</span></div>`).join("")}
+                ${[["Shinjini Majumdar", "Sydney", 0], ["Smriti Rajgopal", "Sasha", 1], ["Rojalini Panda", "Rosa", 2]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full, photoFor(full))}</div><span>${short}</span></div>`).join("")}
               </div>
             </div>
             <div class="lp-room">
@@ -89,7 +90,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
                 <span class="lp-chip">Active</span>
               </div>
               <div class="lp-avs">
-                ${[["Arunima Mukhopadhyay", "Arunima", 6], ["Devjoyti Jana", "Devjoyti", 7], ["Swagat Nayak", "Swagat", 8]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full)}</div><span>${short}</span></div>`).join("")}
+                ${[["Arunima Mukhopadhyay", "Arunima", 6], ["Devjoyti Jana", "Devjoyti", 7], ["Swagat Nayak", "Swagat", 8]].map(([full, short, seed]) => `<div class="lp-av-col"><div class="lp-av">${avatarSvg(seed, full, photoFor(full))}</div><span>${short}</span></div>`).join("")}
               </div>
             </div>
             <div class="lp-room lp-shift">
@@ -145,7 +146,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
           <div class="login-quick-list">
             ${visibleAccounts.slice(0, 8).map(a => `
               <button type="button" class="login-quick-item" data-quick-login="${esc(a.altEmail && ACTIVE_GROUP === "Light Interns" ? a.altEmail : a.email)}">
-                <div style="width:28px;height:28px;flex:none">${avatarSvg(a.av, a.name)}</div>
+                <div style="width:28px;height:28px;flex:none">${avatarSvg(a.av, a.name, a.avatarUrl)}</div>
                 <div style="min-width:0;flex:1;text-align:left">
                   <div style="font-weight:600;font-size:11.5px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name)}</div>
                   <div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.altEmail && ACTIVE_GROUP === "Light Interns" ? a.altEmail : a.email)}</div>
@@ -170,7 +171,7 @@ export function renderLoginScreen(container, { errorMsg = "", emailValue = "" } 
 export function renderMatchHint(matched) {
   if (!matched) return "";
   return `<div class="login-match-pill">
-    <div style="width:26px;height:26px;flex:none">${avatarSvg(matched.av, matched.name)}</div>
+    <div style="width:26px;height:26px;flex:none">${avatarSvg(matched.av, matched.name, matched.avatarUrl)}</div>
     <div style="min-width:0;flex:1">
       <div style="font-size:12px;font-weight:600;color:var(--ok-ink)">${esc(matched.name)}</div>
       <div style="font-size:11px;color:var(--muted)">${esc(matched.sub)}</div>

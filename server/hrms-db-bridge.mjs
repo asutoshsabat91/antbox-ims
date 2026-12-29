@@ -135,16 +135,42 @@ export async function syncFromAntBoxPeopleDb(db, { force = false } = {}) {
   const year = today.getUTCFullYear();
   const workDateStr = today.toISOString().slice(0, 10);
 
-  // Fetch all HRMS employees
+  // Fetch all HRMS employees (including profilePhoto)
   const empRes = await pool.query(`
-    SELECT id, email, "employeeId", "firstName", "lastName", "workMode", status
+    SELECT id, email, "personalEmail", "employeeId", "firstName", "lastName", "workMode", status, "profilePhoto"
     FROM public."Employee"
   `);
   const empByEmail = new Map();
   for (const row of empRes.rows) {
     if (row.email) empByEmail.set(row.email.trim().toLowerCase(), row);
+    if (row.personalEmail && !empByEmail.has(row.personalEmail.trim().toLowerCase())) {
+      empByEmail.set(row.personalEmail.trim().toLowerCase(), row);
+    }
   }
   if (!empByEmail.size) return { connected: true, synced: 0 };
+
+  // Also extract Google OAuth profile photos from NextAuth Account.id_token if available
+  const oauthPhotoByEmail = new Map();
+  try {
+    const accRes = await pool.query(`
+      SELECT u.email AS user_email, e.email AS emp_email, a.id_token
+      FROM public."Account" a
+      JOIN public."User" u ON u.id = a."userId"
+      LEFT JOIN public."Employee" e ON e."userId" = u.id
+      WHERE a.provider = 'google' AND a.id_token IS NOT NULL AND a.id_token <> ''
+    `);
+    for (const r of accRes.rows) {
+      try {
+        const parts = String(r.id_token || "").split(".");
+        if (parts.length < 2) continue;
+        const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+        const pic = String(payload?.picture || "").replace(/=s\d+(-c)?$/i, "=s256-c");
+        if (!pic) continue;
+        if (r.user_email) oauthPhotoByEmail.set(r.user_email.trim().toLowerCase(), pic);
+        if (r.emp_email) oauthPhotoByEmail.set(r.emp_email.trim().toLowerCase(), pic);
+      } catch {}
+    }
+  } catch { /* optional */ }
 
   // Fetch today's attendance records + punches
   const attRes = await pool.query(`
@@ -212,16 +238,21 @@ export async function syncFromAntBoxPeopleDb(db, { force = false } = {}) {
   } catch { /* optional */ }
 
   // Apply matches to IMS candidates & antbox_users
-  const candidates = await db.all("SELECT id, email, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance FROM candidates");
+  const candidates = await db.all("SELECT id, email, avatar_url, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance FROM candidates");
   let matchedCount = 0;
 
   for (const cand of candidates) {
-    const emp = empByEmail.get(String(cand.email || "").toLowerCase());
+    const emailKey = String(cand.email || "").toLowerCase();
+    const emp = empByEmail.get(emailKey);
     if (!emp) continue;
     matchedCount++;
 
     const att = attByEmpId.get(emp.id);
     const bal = balByEmpId.get(emp.id);
+    const hrmsPhoto = String(emp.profilePhoto || "").trim() || oauthPhotoByEmail.get(emailKey) || "";
+    const nextAvatarUrl = hrmsPhoto
+      ? (/googleusercontent\.com/i.test(hrmsPhoto) ? hrmsPhoto.replace(/=s\d+(-c)?$/i, "=s256-c") : hrmsPhoto)
+      : (cand.avatar_url || "");
     let nextStatus = "out";
     let clockIn = "";
     let clockOut = "";
@@ -245,9 +276,10 @@ export async function syncFromAntBoxPeopleDb(db, { force = false } = {}) {
       `UPDATE candidates
        SET hrms_status = ?, clock_in = ?, clock_out = ?,
            paid_leave_balance = ?, sick_leave_balance = ?,
+           avatar_url = ?,
            hrms_user_id = ?, hrms_last_synced_at = datetime('now')
        WHERE id = ?`,
-      nextStatus, clockIn, clockOut, paidBal, sickBal, emp.id, cand.id
+      nextStatus, clockIn, clockOut, paidBal, sickBal, nextAvatarUrl, emp.id, cand.id
     );
 
     await db.run(
@@ -286,17 +318,25 @@ export async function syncFromAntBoxPeopleDb(db, { force = false } = {}) {
   }
 
   // Also sync AntBox internal staff (Rohit, Ishita, Sukhman, Rahul)
-  const staff = await db.all("SELECT id, email FROM antbox_users");
+  const staff = await db.all("SELECT id, email, avatar_url FROM antbox_users");
   for (const u of staff) {
-    const emp = empByEmail.get(String(u.email || "").toLowerCase());
+    const emailKey = String(u.email || "").toLowerCase();
+    const emp = empByEmail.get(emailKey);
     if (!emp) continue;
     const att = attByEmpId.get(emp.id);
-    if (!att) continue;
-    const nextStatus = (att.last_punch_type === "IN" || (att.checkIn && !att.checkOut)) ? "in" : "out";
-    await db.run(
-      "UPDATE antbox_users SET status = ?, clock_in = ?, clock_out = ? WHERE id = ?",
-      nextStatus, formatISTTime(att.checkIn), formatISTTime(att.checkOut), u.id
-    );
+    const hrmsPhoto = String(emp.profilePhoto || "").trim() || oauthPhotoByEmail.get(emailKey) || "";
+    const nextAvatarUrl = hrmsPhoto
+      ? (/googleusercontent\.com/i.test(hrmsPhoto) ? hrmsPhoto.replace(/=s\d+(-c)?$/i, "=s256-c") : hrmsPhoto)
+      : (u.avatar_url || "");
+    if (att) {
+      const nextStatus = (att.last_punch_type === "IN" || (att.checkIn && !att.checkOut)) ? "in" : "out";
+      await db.run(
+        "UPDATE antbox_users SET status = ?, clock_in = ?, clock_out = ?, avatar_url = ? WHERE id = ?",
+        nextStatus, formatISTTime(att.checkIn), formatISTTime(att.checkOut), nextAvatarUrl, u.id
+      );
+    } else if (nextAvatarUrl && nextAvatarUrl !== (u.avatar_url || "")) {
+      await db.run("UPDATE antbox_users SET avatar_url = ? WHERE id = ?", nextAvatarUrl, u.id);
+    }
   }
 
   // Update status banner

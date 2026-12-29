@@ -207,10 +207,25 @@ export async function initSchema(db = getDb()) {
   if (db.engine === "postgres") {
     const schemaSql = fs.readFileSync(path.join(__dirname, "schema.pg.sql"), "utf8");
     await db.exec(schemaSql);
+    // Idempotent additive migrations for live databases
+    await db.exec(`
+      ALTER TABLE ims.antbox_users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+      ALTER TABLE ims.candidates ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+      ALTER TABLE ims.client_teams ADD COLUMN IF NOT EXISTS manager_avatar_url TEXT DEFAULT '';
+    `);
     return db;
   }
   const schemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
   await db.exec(schemaSql);
+  const ensureCol = async (table, col, def) => {
+    const cols = await db.all(`PRAGMA table_info(${table})`);
+    if (!cols.some(c => c.name === col)) {
+      await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def};`);
+    }
+  };
+  await ensureCol("antbox_users", "avatar_url", "TEXT DEFAULT ''");
+  await ensureCol("candidates", "avatar_url", "TEXT DEFAULT ''");
+  await ensureCol("client_teams", "manager_avatar_url", "TEXT DEFAULT ''");
   return db;
 }
 

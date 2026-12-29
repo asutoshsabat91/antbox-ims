@@ -91,6 +91,10 @@ a{color:inherit}
 .mini-av{width:26px;height:26px;border-radius:50%;position:relative;border:1.5px solid var(--surface);transition:transform .14s;padding:0}
 .mini-av:hover{transform:translateY(-1px);z-index:2}
 .mini-av svg{width:100%;height:100%;border-radius:50%;display:block}
+.av-photo-wrap{position:relative;display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.av-photo-wrap>svg{width:100%;height:100%;display:block}
+.av-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;border-radius:50%;display:block}
+.roam-dock .mono{white-space:nowrap}
 .mini-av::after{content:"";position:absolute;right:-1px;bottom:-1px;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--surface);background:var(--subtle)}
 .mini-av.in::after{background:var(--ok)}
 .mini-av.leave::after{background:var(--warn)}

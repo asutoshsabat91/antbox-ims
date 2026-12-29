@@ -80,7 +80,7 @@ function showPresencePop(cid, rect) {
   const activeTask = c.actionItems?.find(i => i.status === "in_progress");
   pop.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">
-      <div style="width:38px;height:38px;flex:none">${avatarSvg(c.av, c.name)}</div>
+      <div style="width:38px;height:38px;flex:none">${avatarSvg(c.av, c.name, c.avatarUrl)}</div>
       <div style="min-width:0">
         <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
         <div style="font-size:11.5px;color:var(--muted)">${c.alias ? `${esc(c.alias)} · ` : ""}${esc(c.team)}</div>
@@ -151,7 +151,7 @@ function render() {
         <button class="btn btn-sm ${myStatus === "in" ? "" : "btn-ok"}" style="padding:4px 8px;font-size:11px" data-action="clock-self">${myStatus === "in" ? "End Day" : "Start Day"}</button>
       </div>` : ""}
     <div class="pulse-avatars">
-      ${deployed.slice(0, 10).map(c => `<button class="mini-av ${c.status}" data-open-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""}">${avatarSvg(c.av, c.name)}</button>`).join("")}
+      ${deployed.slice(0, 10).map(c => `<button class="mini-av ${c.status}" data-open-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""}">${avatarSvg(c.av, c.name, c.avatarUrl)}</button>`).join("")}
       ${deployed.length > 10 ? `<span class="mono" style="font-size:10.5px;color:var(--muted);padding-left:4px">+${deployed.length - 10}</span>` : ""}
     </div>`;
 
@@ -161,7 +161,8 @@ function render() {
     pillBtn.innerHTML = `<span class="live-dot"><i></i>AntBox People</span><span class="sync-state">${isLive ? "Live" : "Connected"}</span>`;
   }
 
-  $("#meCard").innerHTML = `<div class="mini-av ${myStatus}" style="width:32px;height:32px;flex:none">${avatarSvg(r.av, r.name)}</div><div class="me-meta"><div class="me-name">${esc(r.name)}</div><div class="me-role">${esc(r.email || r.dashboard)}</div></div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg>`;
+  const myAvatarUrl = myCand?.avatarUrl || myStaff?.avatarUrl || r.avatarUrl || "";
+  $("#meCard").innerHTML = `<div class="mini-av ${myStatus}" style="width:32px;height:32px;flex:none">${avatarSvg(r.av, r.name, myAvatarUrl)}</div><div class="me-meta"><div class="me-name">${esc(r.name)}</div><div class="me-role">${esc(r.email || r.dashboard)}</div></div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg>`;
 
   const titles = {
     "Live Floor": "Live Floor",
@@ -199,7 +200,7 @@ function render() {
     const presColor = UI.myPresence === "Available" ? "#34B37A" : UI.myPresence === "Focus" ? "#D15129" : "#D49A3A";
     dock.innerHTML = `
       <button class="btn btn-sm" data-action="open-my-profile" style="padding:3.5px 9px 3.5px 4px">
-        <span class="mini-av ${myStatus}" style="width:24px;height:24px">${avatarSvg(r.av, r.name)}</span>
+        <span class="mini-av ${myStatus}" style="width:24px;height:24px">${avatarSvg(r.av, r.name, myAvatarUrl)}</span>
         <span>${esc(r.name.split(" ")[0])}</span>
       </button>
       <button class="btn btn-sm" data-action="cycle-presence" title="Change availability"><span class="seg-dot" style="background:${presColor}"></span>${UI.myPresence}</button>
@@ -287,7 +288,7 @@ document.addEventListener("click", e => {
   const openCand = e.target.closest("[data-open-candidate]"); if (openCand) { hidePresencePop(); return openCandidateDrawer(DATA, openCand.dataset.openCandidate); }
   const openStaff = e.target.closest("[data-open-staff]"); if (openStaff) {
     const p = DATA.antboxUsers.find(a => a.name === openStaff.dataset.openStaff);
-    return openDrawer("AntBox Team", `<div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap ${p.status}" style="width:54px;height:54px">${avatarSvg(p.av, p.name)}</div><div><div style="font:700 17px/1.2 var(--font-display)">${esc(p.name)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(p.title)}</div><div style="font-size:12px;color:var(--subtle)">${esc(p.email)}</div></div></div><div style="font-size:13px"><b>Manages:</b> ${p.clientsManaged.join(", ")}</div><button class="btn btn-primary" data-action="quick-ticket-to" data-to="${esc(p.name)}">Send Request</button>`);
+    return openDrawer("AntBox Team", `<div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap ${p.status}" style="width:54px;height:54px">${avatarSvg(p.av, p.name, p.avatarUrl)}</div><div><div style="font:700 17px/1.2 var(--font-display)">${esc(p.name)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(p.title)}</div><div style="font-size:12px;color:var(--subtle)">${esc(p.email)}</div>${DATA.persona.dashboard === "AntBox" ? `<label class="badge badge-neutral" style="margin-top:6px;cursor:pointer">Update Photo<input type="file" accept="image/*" style="display:none" data-photo-upload-staff="${p.id}"></label>` : ""}</div></div><div style="font-size:13px"><b>Manages:</b> ${p.clientsManaged.join(", ")}</div><button class="btn btn-primary" data-action="quick-ticket-to" data-to="${esc(p.name)}">Send Request</button>`);
   }
   const cmdCand = e.target.closest("[data-cmd-candidate]"); if (cmdCand) { closeCmd(); return openCandidateDrawer(DATA, cmdCand.dataset.cmdCandidate); }
   const cmdRole = e.target.closest("[data-cmd-role]"); if (cmdRole) {
@@ -572,6 +573,21 @@ document.addEventListener("click", e => {
       toast("Qapita sheet refreshed");
     });
   }
+  if (act === "sync-work-photos") {
+    return runAction(async () => {
+      toast("Syncing profile photos from work emails...");
+      const res = await api.syncWorkPhotos();
+      await refresh();
+      const parts = [];
+      if (res.fromGoogleWorkspace) parts.push(`${res.fromGoogleWorkspace} from Google Workspace`);
+      if (res.fromHrmsProfile) parts.push(`${res.fromHrmsProfile} from AntBox People`);
+      if (res.fromGoogleOAuth) parts.push(`${res.fromGoogleOAuth} from Google Sign-In`);
+      if (res.fromGravatar) parts.push(`${res.fromGravatar} from Gravatar`);
+      toast(res.totalWithPhotos
+        ? `Photos synced: ${res.totalWithPhotos}/${res.totalPeople}${parts.length ? ` (${parts.join(", ")})` : ""}`
+        : "No profile photos found yet in AntBox People or Google Workspace");
+    });
+  }
   if (act === "reset-demo") {
     return runAction(async () => {
       await api.resetDemoDb();
@@ -584,6 +600,41 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   if (!DATA) return;
+  if (e.target.dataset.photoUploadCand || e.target.dataset.photoUploadStaff) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const candId = e.target.dataset.photoUploadCand || null;
+    const staffId = e.target.dataset.photoUploadStaff || null;
+    return runAction(async () => {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Invalid image file."));
+          img.onload = () => {
+            const size = 256;
+            const canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = Math.max(0, (img.height - minSide) / 3);
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL("image/jpeg", 0.86));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      await api.updateProfilePhoto({ candidateId: candId, staffId, photoUrl: dataUrl });
+      await refresh();
+      if (candId) openCandidateDrawer(DATA, candId);
+      else openMyProfileDrawer(DATA);
+      toast("Profile photo updated");
+    });
+  }
   if (e.target.id === "roleSelect") {
     return runAction(async () => {
       await api.switchPersona(e.target.value);

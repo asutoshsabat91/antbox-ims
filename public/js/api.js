@@ -62,5 +62,7 @@ export const api = {
   flushHrmsOutbox: () => request("POST", "/api/integrations/hrms/flush-outbox", {}),
   importHrmsBulk: payload => request("POST", "/api/integrations/hrms/import", payload),
   syncQapitaSheet: () => request("POST", "/api/integrations/sheets/sync", {}),
+  syncWorkPhotos: () => request("POST", "/api/photos/sync", {}),
+  updateProfilePhoto: payload => request("PATCH", "/api/people/photo", payload),
   resetDemoDb: () => request("POST", "/api/integrations/reset-demo", {})
 };

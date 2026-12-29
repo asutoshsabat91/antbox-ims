@@ -42,7 +42,7 @@ export function renderFloorView(data, ui) {
     const shortName = parts[0] + (parts[1] ? ` ${parts[1][0]}.` : "");
     return `<button class="roam-person ${dimmed ? "dimmed" : ""} ${highlighted ? "match" : ""}" data-open-candidate="${c.id}" data-hover-candidate="${c.id}">
       <div class="roam-av ${c.fullAccess ? c.status : "out"}">
-        ${avatarSvg(c.av, c.name)}
+        ${avatarSvg(c.av, c.name, c.avatarUrl)}
       </div>
       <span class="roam-pname">${esc(c.alias || shortName)}</span>
       ${c.alias ? `<span class="roam-palias">${esc(shortName)}</span>` : ""}
@@ -52,7 +52,7 @@ export function renderFloorView(data, ui) {
   const renderMyPresenceInRoom = roomKey => {
     if (ui.activeRoom !== roomKey) return "";
     return `<div class="roam-person match" style="cursor:default">
-      <div class="roam-av in">${avatarSvg(r.av, r.name)}</div>
+      <div class="roam-av in">${avatarSvg(r.av, r.name, r.avatarUrl)}</div>
       <span class="roam-pname">${esc(r.name.split(" ")[0])}</span>
       <span class="roam-palias" style="color:#7DE0B3">Live</span>
     </div>`;
@@ -157,7 +157,7 @@ export function renderFloorView(data, ui) {
           </div>
           <div class="roam-avatars">
             ${renderMyPresenceInRoom("AntBox Theater")}
-            ${data.antboxUsers.map(p => `<button class="roam-person" data-open-staff="${esc(p.name)}"><div class="roam-av ${p.status}">${avatarSvg(p.av, p.name)}</div><span class="roam-pname">${esc(p.name.split(" ")[0])}</span><span class="roam-palias">${p.role === "admin" ? "Admin" : "AM"}</span></button>`).join("")}
+            ${data.antboxUsers.map(p => `<button class="roam-person" data-open-staff="${esc(p.name)}"><div class="roam-av ${p.status}">${avatarSvg(p.av, p.name, p.avatarUrl)}</div><span class="roam-pname">${esc(p.name.split(" ")[0])}</span><span class="roam-palias">${p.role === "admin" ? "Admin" : "AM"}</span></button>`).join("")}
           </div>
         </div>
         ${kutCl ? `<div class="roam-room ${ui.activeRoom === "Kutlerri Pod" ? "active-huddle" : ""}">
@@ -177,7 +177,7 @@ export function renderFloorView(data, ui) {
             <span class="roam-app-chip">${b.length} ready</span>
           </div>
           <div class="roam-avatars">
-            ${b.map(c => `<button class="roam-person" data-open-candidate="${c.id}"><div class="roam-av in">${avatarSvg(c.av, c.name)}</div><span class="roam-pname">${esc(c.name)}</span><span class="roam-palias">Ready</span></button>`).join("") || `<span style="font-size:11.5px;color:#787E8B;padding:8px 2px">Everyone is assigned</span>`}
+            ${b.map(c => `<button class="roam-person" data-open-candidate="${c.id}"><div class="roam-av in">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><span class="roam-pname">${esc(c.name)}</span><span class="roam-palias">Ready</span></button>`).join("") || `<span style="font-size:11.5px;color:#787E8B;padding:8px 2px">Everyone is assigned</span>`}
           </div>
         </div>` : ""}
       </div>
@@ -202,7 +202,7 @@ export function renderFloorView(data, ui) {
       ${groups.map(g => `<div class="overworld-card">
         <div class="overworld-head" data-floor-filter="${g.id}"><span>${esc(g.title)}</span><span>${g.list.filter(x => x.status === "in").length}/${g.list.length}</span></div>
         <div class="overworld-dots">
-          ${g.list.map(c => `<button class="ow-mini ${c.fullAccess ? c.status : "out"}" data-open-candidate="${c.id}" data-hover-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""} · ${esc(c.team)}">${avatarSvg(c.av, c.name)}</button>`).join("") || `<span style="grid-column:1/-1;font-size:11px;color:#6E7582">Open team</span>`}
+          ${g.list.map(c => `<button class="ow-mini ${c.fullAccess ? c.status : "out"}" data-open-candidate="${c.id}" data-hover-candidate="${c.id}" title="${esc(c.name)}${c.alias ? " (" + esc(c.alias) + ")" : ""} · ${esc(c.team)}">${avatarSvg(c.av, c.name, c.avatarUrl)}</button>`).join("") || `<span style="grid-column:1/-1;font-size:11px;color:#6E7582">Open team</span>`}
         </div>
       </div>`).join("")}
       <div class="overworld-card" style="margin-top:auto">
@@ -276,7 +276,7 @@ export function renderSheetDbView(data, ui) {
     head = ["ID", "Name", "AntBox Email", "Placement", "Team & Manager", "Action"];
     body = data.candidates.filter(c => !q || `${c.name} ${c.email} ${c.client || "available"} ${c.alias}`.toLowerCase().includes(q)).map(c => [
       `<span class="mono" style="font-size:11.5px;color:var(--muted)">${esc(c.empId)}</span>`,
-      `<div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}</div></div>`,
+      `<div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}</div></div>`,
       `<span style="font-size:12px;color:var(--muted)">${esc(c.email)}</span>`,
       c.client ? `<span class="badge badge-ok">${esc(c.client)}</span>` : `<span class="badge badge-warn">Available Pool</span>`,
       c.client ? `${esc(c.team)} · ${esc(c.manager)}` : `<span style="color:var(--muted)">Ready to assign</span>`,
@@ -286,7 +286,7 @@ export function renderSheetDbView(data, ui) {
     head = ["Alias", "Name", "AntBox Email", "Light Email", "Team", "Manager", "IIM Manager", "Score"];
     body = lightRows.filter(c => !q || `${c.alias} ${c.name} ${c.email} ${c.clientEmail} ${c.team} ${c.manager} ${c.iimManager}`.toLowerCase().includes(q)).map(c => [
       `<span class="badge badge-brand">${esc(c.alias)}</span>`,
-      `<b style="cursor:pointer" data-open-candidate="${c.id}">${esc(c.name)}</b>`,
+      `<div class="person-cell" style="cursor:pointer" data-open-candidate="${c.id}"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><b>${esc(c.name)}</b></div>`,
       `<span style="font-size:12px;color:var(--muted)">${esc(c.email)}</span>`,
       c.clientEmail ? `<span style="font-size:12px;font-weight:500">${esc(c.clientEmail)}</span>` : `<span style="color:var(--subtle)">—</span>`,
       esc(c.team), `<b>${esc(c.manager)}</b>`,
@@ -296,7 +296,7 @@ export function renderSheetDbView(data, ui) {
   } else if (ui.dbTable === "Qapita") {
     head = ["Name", "Email", "Role", "Cohort", "Status", "Team", "Manager"];
     body = qapitaRows.filter(c => !q || `${c.name} ${c.email} ${c.cohort} ${c.callingStatus}`.toLowerCase().includes(q)).map(c => [
-      `<b style="cursor:pointer" data-open-candidate="${c.id}">${esc(c.name)}</b>`,
+      `<div class="person-cell" style="cursor:pointer" data-open-candidate="${c.id}"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><b>${esc(c.name)}</b></div>`,
       `<span style="font-size:12px;color:var(--muted)">${esc(c.email)}</span>`,
       esc(c.role),
       `<span class="badge ${c.cohort.includes("Cohort 2") ? "badge-ok" : "badge-neutral"}">${esc(c.cohort)}</span>`,
@@ -309,7 +309,7 @@ export function renderSheetDbView(data, ui) {
   } else if (ui.dbTable === "antbox_table") {
     head = ["Name", "Role", "Clients Managed", "Email"];
     body = data.antboxUsers.map(a => [
-      `<div class="person-cell"><div class="av-sm">${avatarSvg(a.av, a.name)}</div><b>${esc(a.name)}</b></div>`,
+      `<div class="person-cell"><div class="av-sm">${avatarSvg(a.av, a.name, a.avatarUrl)}</div><b>${esc(a.name)}</b></div>`,
       esc(a.title),
       a.clientsManaged.map(cl => `<span class="badge badge-neutral" style="margin-right:4px">${cl}</span>`).join(""),
       `<span style="font-size:12.5px;color:var(--muted)">${esc(a.email)}</span>`
@@ -318,7 +318,7 @@ export function renderSheetDbView(data, ui) {
     head = ["Client", "Name", "Alias", "Team", "Manager", "IIM Manager", "Head", "Status"];
     body = dep.filter(c => !q || `${c.client} ${c.name} ${c.alias} ${c.team} ${c.manager} ${c.iimManager}`.toLowerCase().includes(q)).map(c => [
       `<span class="badge ${c.client === "Light" ? "badge-brand" : c.client === "Qapita" ? "badge-blue" : "badge-neutral"}">${c.client}</span>`,
-      `<b style="cursor:pointer" data-open-candidate="${c.id}">${esc(c.name)}</b>`,
+      `<div class="person-cell" style="cursor:pointer" data-open-candidate="${c.id}"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><b>${esc(c.name)}</b></div>`,
       c.alias ? `<span style="font-weight:500;color:var(--ink-2)">${esc(c.alias)}</span>` : "—",
       esc(c.team), esc(c.manager), c.iimManager ? esc(c.iimManager) : "—", esc(c.head || "—"),
       c.callingStatus ? `<span class="badge ${c.callingStatus === "Active" ? "badge-ok" : c.callingStatus === "Ramping" ? "badge-blue" : "badge-warn"}">${esc(c.callingStatus)}</span>`
@@ -341,6 +341,7 @@ export function renderSheetDbView(data, ui) {
           <div class="card-sub">All placements across Light, Qapita, Kutlerri, and the Available Pool · <a href="https://docs.google.com/spreadsheets/d/${esc(data.sheetIds.masterSheetId)}/edit" target="_blank" rel="noopener noreferrer" style="color:var(--ink);font-weight:500;text-decoration:underline;text-underline-offset:3px">Open Master Roster Sheet</a></div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" data-action="sync-work-photos">${uiIcon("refresh", 13)} Sync Work Photos</button>
           <button class="btn btn-sm" data-action="open-add-candidate">Add Candidate</button>
           <button class="btn btn-sm btn-primary" data-action="open-deploy-bench">Assign to Client</button>
           <a class="btn btn-sm" href="/api/db/${encodeURIComponent(ui.dbTable)}/export.csv" download>${uiIcon("download", 13)} Export CSV</a>
@@ -613,7 +614,7 @@ export function renderPerformanceView(data, ui) {
             : c.clientModel === "Target-based" ? (c.callingStatus === "Not started" ? "Onboarding" : `Calls ${c.metrics?.calls || 0}/${c.metrics?.calls_target || 50} · Demos ${c.metrics?.demos || 0}/${c.metrics?.demos_target || 5}`)
             : "Internal review";
           return `<tr style="cursor:pointer" data-open-candidate="${c.id}">
-            <td><div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}<div style="font-size:11px;color:var(--muted)">${c.cohort ? esc(c.cohort) : esc(c.empId)}</div></div></div></td>
+            <td><div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}<div style="font-size:11px;color:var(--muted)">${c.cohort ? esc(c.cohort) : esc(c.empId)}</div></div></div></td>
             <td><b>${c.client}</b><div style="font-size:11.5px;color:var(--muted)">${esc(c.team)}</div></td>
             <td><b>${esc(c.manager)}</b>${c.iimManager ? `<div style="font-size:11px;color:var(--blue-ink)">IIM: ${esc(c.iimManager)}</div>` : ""}</td>
             <td>${sc == null ? `<span class="badge badge-neutral">Internal</span>` : c.callingStatus === "Not started" ? `<span class="badge badge-warn">Onboarding</span>` : `<div class="bar-wrap"><div class="bar"><i class="${scoreClass(sc)}" style="width:${sc}%"></i></div><b class="mono" style="min-width:34px">${sc}%</b></div>`}</td>
@@ -662,7 +663,7 @@ export function renderAttendanceView(data) {
         <div class="stat-card">
           <div class="stat-label">Off Today</div>
           <div class="stat-val tnum">${offToday.length}</div>
-          <div style="display:flex;margin-top:4px">${offToday.slice(0, 4).map((c, i) => `<div style="width:24px;height:24px;margin-left:${i ? "-6px" : "0"};border-radius:50%;border:2px solid #fff">${avatarSvg(c.av, c.name)}</div>`).join("") || `<span class="stat-sub">Full attendance</span>`}</div>
+          <div style="display:flex;margin-top:4px">${offToday.slice(0, 4).map((c, i) => `<div style="width:24px;height:24px;margin-left:${i ? "-6px" : "0"};border-radius:50%;border:2px solid #fff">${avatarSvg(c.av, c.name, c.avatarUrl)}</div>`).join("") || `<span class="stat-sub">Full attendance</span>`}</div>
         </div>
       </div>
     </div>
@@ -709,7 +710,7 @@ piyush.pandey@theantbox.com,in,13:58,2:00 – 10:00 PM,8.5,4.0"></textarea>
       <div class="card-head"><div><div class="card-title">Team Attendance (${fc.length} Members)</div><div class="card-sub">Daily clock-in times, shift hours, and leave balances</div></div></div>
       <div class="table-wrap"><table><thead><tr><th>Name</th><th>Client &amp; Team</th><th>Shift</th><th>Status</th><th>In / Out</th><th>Leave Balance</th><th>Sync</th></tr></thead><tbody>
         ${fc.map(c => `<tr>
-          <td style="cursor:pointer" data-open-candidate="${c.id}"><div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}<div class="mono" style="font-size:11px;color:var(--muted)">${esc(c.empId)}</div></div></div></td>
+          <td style="cursor:pointer" data-open-candidate="${c.id}"><div class="person-cell"><div class="av-sm">${avatarSvg(c.av, c.name, c.avatarUrl)}</div><div><b>${esc(c.name)}</b>${c.alias ? ` <span class="badge badge-neutral" style="font-size:10px;padding:1px 5px">${esc(c.alias)}</span>` : ""}<div class="mono" style="font-size:11px;color:var(--muted)">${esc(c.empId)}</div></div></div></td>
           <td><b>${c.client}</b> · ${esc(c.team)}</td>
           <td style="font-size:12px;color:var(--muted)">${esc(c.shiftLabel || "2:00 – 10:00 PM")}</td>
           <td><span class="badge ${c.status === "in" ? "badge-ok" : c.status === "leave" ? "badge-warn" : "badge-neutral"}">${c.status === "in" ? "Active" : c.status === "leave" ? "On Leave" : "Ended"}</span></td>
@@ -822,7 +823,7 @@ export function renderLeaveView(data) {
             const isLightClientViewOnly = r.dashboard === "Client" && c.clientModel === "Task-based";
             return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)">
               <div style="display:flex;align-items:center;gap:11px">
-                <div style="width:34px;height:34px">${avatarSvg(c.av, c.name)}</div>
+                <div style="width:34px;height:34px">${avatarSvg(c.av, c.name, c.avatarUrl)}</div>
                 <div>
                   <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
                     <b>${esc(c.name)}</b>
@@ -920,7 +921,7 @@ export function renderMyDayView(data) {
             <div style="font:700 30px/1.15 var(--font-display);margin-top:10px" class="tnum">${me.status === "in" ? (me.clockIn || "Active") : "Off duty"}</div>
             <div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(me.client || "AntBox")} · ${esc(me.team)} · Synced with AntBox People</div>
           </div>
-          <div style="width:52px;height:52px">${avatarSvg(me.av, me.name)}</div>
+          <div style="width:52px;height:52px">${avatarSvg(me.av, me.name, me.avatarUrl)}</div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
           <div style="display:flex;gap:7px;flex-wrap:wrap">
@@ -1014,7 +1015,7 @@ export function renderMyDayView(data) {
           ${me.iimManager ? `<div class="org-stem"></div><div class="org-node iim"><div style="width:28px;height:28px">${avatarSvg(14, me.iimManager)}</div><div><b style="font-size:12.5px">${esc(me.iimManager)}</b><div style="font-size:11px;color:var(--blue-ink)">IIM Manager</div></div></div>` : ""}
           <div class="org-stem"></div>
           <div class="org-branch">
-            ${peers.slice(0, 6).map(p => `<div class="org-node ${p.id === me.id ? "me" : ""}" style="min-width:130px;cursor:pointer" data-open-candidate="${p.id}"><div style="width:26px;height:26px">${avatarSvg(p.av, p.name)}</div><div><b style="font-size:12px">${esc(p.alias || p.name.split(" ")[0])}${p.id === me.id ? " (You)" : ""}</b><div style="font-size:10.5px;color:var(--muted)">${esc(p.name.split(" ")[0])}</div></div></div>`).join("")}
+            ${peers.slice(0, 6).map(p => `<div class="org-node ${p.id === me.id ? "me" : ""}" style="min-width:130px;cursor:pointer" data-open-candidate="${p.id}"><div style="width:26px;height:26px">${avatarSvg(p.av, p.name, p.avatarUrl)}</div><div><b style="font-size:12px">${esc(p.alias || p.name.split(" ")[0])}${p.id === me.id ? " (You)" : ""}</b><div style="font-size:10.5px;color:var(--muted)">${esc(p.name.split(" ")[0])}</div></div></div>`).join("")}
           </div>
         </div>
       </div>
@@ -1028,7 +1029,7 @@ export function renderMyDayView(data) {
             { name: "Rohit", role: "AntBox Admin", av: 12, isMgr: true },
             ...peers.filter(p => p.id !== me.id).map(p => ({ name: p.name, role: p.alias ? `Alias: ${p.alias}` : p.cohort, av: p.av, isMgr: false }))
           ].map(p => `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)">
-            <div style="display:flex;align-items:center;gap:9px"><div style="width:28px;height:28px">${avatarSvg(p.av, p.name)}</div><div><b style="font-size:12.5px">${esc(p.name)}</b><div style="font-size:11px;color:var(--muted)">${esc(p.role)}</div></div></div>
+            <div style="display:flex;align-items:center;gap:9px"><div style="width:28px;height:28px">${avatarSvg(p.av, p.name, p.avatarUrl)}</div><div><b style="font-size:12.5px">${esc(p.name)}</b><div style="font-size:11px;color:var(--muted)">${esc(p.role)}</div></div></div>
             ${p.isMgr ? `<button class="btn btn-sm" style="padding:3px 9px;font-size:11px" data-action="quick-ticket-to" data-to="${esc(p.name)}" data-client="${esc(me.client)}">Request</button>` : `<span class="badge badge-neutral" style="font-size:10.5px">Teammate</span>`}
           </div>`).join("")}
         </div>

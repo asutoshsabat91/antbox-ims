@@ -79,7 +79,7 @@ export async function fetchAllCandidatesJoined(db) {
   const [rows, taskRows, metricRows, calRows] = await Promise.all([
     db.all(`
       SELECT
-        c.id, c.emp_id, c.name, c.email, c.role, c.avatar_seed,
+        c.id, c.emp_id, c.name, c.email, c.role, c.avatar_seed, c.avatar_url,
         c.hrms_status, c.clock_in, c.clock_out,
         c.shift_label, c.paid_leave_balance, c.sick_leave_balance, c.hrms_user_id, c.hrms_last_synced_at,
         c.weekly_score, c.monthly_score, c.trend_json,
@@ -143,6 +143,7 @@ export async function fetchAllCandidatesJoined(db) {
     email: r.email,
     role: r.role,
     av: Number(r.avatar_seed || 0),
+    avatarUrl: r.avatar_url || "",
     status: r.hrms_status,
     clockIn: r.clock_in || "",
     clockOut: r.clock_out || "",
@@ -202,7 +203,7 @@ export async function fetchClientsWithTeams(db) {
     leavePolicy: cl.leave_policy,
     toolAccessPolicy: cl.tool_access_policy,
     teams: teams.filter(t => t.client_id === cl.id).map(t => ({
-      id: t.id, name: t.name, manager: t.manager_name, managerEmail: t.manager_email, seats: Number(t.seats)
+      id: t.id, name: t.name, manager: t.manager_name, managerEmail: t.manager_email, managerAvatarUrl: t.manager_avatar_url || "", seats: Number(t.seats)
     }))
   }));
 }
@@ -219,6 +220,7 @@ export async function fetchAntBoxUsers(db) {
     role: u.role,
     title: u.title,
     av: Number(u.avatar_seed || 12),
+    avatarUrl: u.avatar_url || "",
     status: u.status,
     clockIn: u.clock_in || "09:00",
     clockOut: u.clock_out || "",

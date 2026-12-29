@@ -25,7 +25,7 @@ export function openCandidateDrawer(data, cid) {
 
   openDrawer(!c.client ? "Available Candidate" : c.fullAccess ? "Member Profile" : "Team Member", `
     <div style="display:flex;align-items:center;gap:14px">
-      <div class="desk-avatar-wrap ${c.fullAccess ? c.status : "out"}" style="width:58px;height:58px;flex:none">${avatarSvg(c.av, c.name)}${c.fullAccess ? `<span class="desk-status-badge ${c.status}"></span>` : ""}</div>
+      <div class="desk-avatar-wrap ${c.fullAccess ? c.status : "out"}" style="width:58px;height:58px;flex:none">${avatarSvg(c.av, c.name, c.avatarUrl)}${c.fullAccess ? `<span class="desk-status-badge ${c.status}"></span>` : ""}</div>
       <div style="flex:1">
         <div style="font:700 17.5px/1.2 var(--font-display)">${esc(c.name)}</div>
         <div style="font-size:12.5px;color:var(--muted)">${esc(c.team)}${c.client ? ` · ${c.client}` : ""}</div>
@@ -34,6 +34,7 @@ export function openCandidateDrawer(data, cid) {
           ${c.cohort ? `<span class="badge badge-blue">${esc(c.cohort)}</span>` : ""}
           ${c.callingStatus ? `<span class="badge ${c.callingStatus === "Active" ? "badge-ok" : "badge-warn"}">${esc(c.callingStatus)}</span>` : ""}
           ${!c.client ? `<span class="badge badge-warn">Available to Assign</span>` : ""}
+          ${r.dashboard === "AntBox" || r.candidateId === c.id ? `<label class="badge badge-neutral" style="cursor:pointer">Update Photo<input type="file" accept="image/*" style="display:none" data-photo-upload-cand="${c.id}"></label>` : ""}
         </div>
       </div>
     </div>
@@ -213,8 +214,12 @@ export function openIntegrationsDrawer(data) {
 
 export function openMyProfileDrawer(data) {
   const r = data.persona;
+  const selfCand = data.candidates.find(c => c.id === r.candidateId);
+  const selfStaff = data.antboxUsers.find(u => u.email?.toLowerCase() === r.email?.toLowerCase());
+  const myPhoto = selfCand?.avatarUrl || selfStaff?.avatarUrl || r.avatarUrl || "";
+  const uploadAttr = selfCand ? `data-photo-upload-cand="${selfCand.id}"` : selfStaff ? `data-photo-upload-staff="${selfStaff.id}"` : "";
   openDrawer("My Profile", `
-    <div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap in" style="width:56px;height:56px">${avatarSvg(r.av, r.name)}</div><div><div style="font:700 17px/1.2 var(--font-display)">${esc(r.name)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(r.label)}</div></div></div>
+    <div style="display:flex;align-items:center;gap:14px"><div class="desk-avatar-wrap in" style="width:56px;height:56px">${avatarSvg(r.av, r.name, myPhoto)}</div><div><div style="font:700 17px/1.2 var(--font-display)">${esc(r.name)}</div><div style="font-size:12.5px;color:var(--muted)">${esc(r.label)}</div>${uploadAttr ? `<label class="btn btn-sm" style="margin-top:8px;cursor:pointer">Update Profile Photo<input type="file" accept="image/*" style="display:none" ${uploadAttr}></label>` : ""}</div></div>
     <div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:12.5px;line-height:1.6"><b>Workspace:</b> ${esc(r.dashboard)}<br><b>Access:</b> ${esc(r.scope)}</div>
     <button class="btn" data-action="logout">Sign Out</button>
   `);

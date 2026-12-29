@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS antbox_users (
   role TEXT NOT NULL CHECK (role IN ('admin', 'account_manager')),
   title TEXT NOT NULL,
   avatar_seed INTEGER NOT NULL DEFAULT 12,
+  avatar_url TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'in' CHECK (status IN ('in', 'leave', 'out')),
   clock_in TEXT DEFAULT '09:00',
   clock_out TEXT DEFAULT '',
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS client_teams (
   name TEXT NOT NULL,
   manager_name TEXT NOT NULL,
   manager_email TEXT,
+  manager_avatar_url TEXT DEFAULT '',
   seats INTEGER NOT NULL DEFAULT 5,
   sort_order INTEGER NOT NULL DEFAULT 0,
   UNIQUE(client_id, name)
@@ -55,6 +57,7 @@ CREATE TABLE IF NOT EXISTS candidates (
   email TEXT NOT NULL UNIQUE,
   role TEXT NOT NULL DEFAULT 'Intern',
   avatar_seed INTEGER NOT NULL DEFAULT 0,
+  avatar_url TEXT DEFAULT '',
   hrms_status TEXT NOT NULL DEFAULT 'in' CHECK (hrms_status IN ('in', 'leave', 'out')),
   clock_in TEXT DEFAULT '',
   clock_out TEXT DEFAULT '',

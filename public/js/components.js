@@ -72,12 +72,12 @@ function getInitials(name = "", seed = 0) {
   return fallback[Math.abs(seed) % fallback.length];
 }
 
-export function avatarSvg(seed = 0, name = "") {
+export function avatarSvg(seed = 0, name = "", photoUrl = "") {
   const i = Math.abs(Number(seed) || 0);
   const [topCol, botCol, textCol] = STUDIO_PALETTES[i % STUDIO_PALETTES.length];
   const initials = getInitials(name, i);
   const gid = `av_${i}_${initials.charCodeAt(0) || 65}_${initials.charCodeAt(1) || 66}`;
-  return `<svg viewBox="0 0 56 56" aria-hidden="true">
+  const svg = `<svg viewBox="0 0 56 56" aria-hidden="true">
     <defs>
       <radialGradient id="${gid}" cx="32%" cy="24%" r="78%">
         <stop offset="0%" stop-color="${topCol}"/>
@@ -88,6 +88,9 @@ export function avatarSvg(seed = 0, name = "") {
     <circle cx="28" cy="28" r="26.8" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
     <text x="28" y="29.5" text-anchor="middle" dominant-baseline="central" fill="${textCol}" font-family="'Poppins', 'Century Gothic', system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="-0.02em">${esc(initials)}</text>
   </svg>`;
+  const cleanPhoto = String(photoUrl || "").trim();
+  if (!cleanPhoto) return svg;
+  return `<span class="av-photo-wrap">${svg}<img class="av-photo" src="${esc(cleanPhoto)}" alt="${esc(name || "Profile")}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>`;
 }
 
 export function ringSvg(pct, size = 74, color = "var(--ink)") {

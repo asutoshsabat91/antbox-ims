@@ -6,6 +6,7 @@ import {
   flushHrmsOutbox, importHrmsRecords, verifyWebhookSignature
 } from "../hrms-connector.mjs";
 import { pushClockToAntBoxPeopleDb } from "../hrms-db-bridge.mjs";
+import { syncProfilePhotosFromWorkEmails, pushProfilePhotoToAntBoxPeopleDb } from "../photo-sync.mjs";
 import { HttpError } from "../router.mjs";
 
 function parseCsvText(csvText) {
@@ -227,6 +228,50 @@ export function registerIntegrationRoutes(router) {
     const stamp = "Updated " + new Date().toTimeString().slice(0, 5) + " by " + persona.name;
     await db.run("UPDATE clients SET sheet_last_sync = ? WHERE id = 'Qapita'", stamp);
     return { ok: true, sheetLastSync: stamp };
+  });
+
+  router.post("/api/photos/sync", async ({ db, persona, body }) => {
+    if (persona.dashboard !== "AntBox") {
+      throw new HttpError(403, "Only AntBox leadership can sync work email profile photos.");
+    }
+    return syncProfilePhotosFromWorkEmails(db, { includeGravatar: body?.includeGravatar !== false });
+  });
+
+  router.patch("/api/people/photo", async ({ db, persona, body }) => {
+    const photoUrl = String(body?.photoUrl || "").trim();
+    if (photoUrl && !/^(https:\/\/|data:image\/(jpeg|jpg|png|webp);base64,)/i.test(photoUrl)) {
+      throw new HttpError(400, "Please provide a valid image upload or https:// image URL.");
+    }
+    if (photoUrl.length > 350000) {
+      throw new HttpError(400, "Image is too large. Please choose a smaller photo.");
+    }
+
+    const targetCandidateId = body?.candidateId || (persona.dashboard === "Candidate" ? persona.candidateId : null);
+    const targetStaffId = body?.staffId || null;
+
+    if (targetCandidateId) {
+      const isSelf = persona.dashboard === "Candidate" && persona.candidateId === targetCandidateId;
+      if (!isSelf && persona.dashboard !== "AntBox") {
+        throw new HttpError(403, "You can only update your own photo.");
+      }
+      const cand = await db.get("SELECT id, email FROM candidates WHERE id = ?", targetCandidateId);
+      if (!cand) throw new HttpError(404, "Team member not found.");
+      await db.run("UPDATE candidates SET avatar_url = ? WHERE id = ?", photoUrl, cand.id);
+      if (photoUrl) await pushProfilePhotoToAntBoxPeopleDb(db, { email: cand.email, photoUrl }).catch(() => {});
+      return { ok: true, candidateId: cand.id, avatarUrl: photoUrl };
+    }
+
+    if (targetStaffId || persona.dashboard === "AntBox") {
+      const staff = targetStaffId
+        ? await db.get("SELECT id, email FROM antbox_users WHERE id = ?", targetStaffId)
+        : await db.get("SELECT id, email FROM antbox_users WHERE LOWER(email) = LOWER(?)", persona.email);
+      if (!staff) throw new HttpError(404, "Staff profile not found.");
+      await db.run("UPDATE antbox_users SET avatar_url = ? WHERE id = ?", photoUrl, staff.id);
+      if (photoUrl) await pushProfilePhotoToAntBoxPeopleDb(db, { email: staff.email, photoUrl }).catch(() => {});
+      return { ok: true, staffId: staff.id, avatarUrl: photoUrl };
+    }
+
+    throw new HttpError(400, "Specify a profile to update.");
   });
 
   router.post("/api/integrations/reset-demo", async ({ db, persona }) => {

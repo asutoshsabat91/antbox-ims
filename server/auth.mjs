@@ -124,6 +124,7 @@ export async function resolveUserByEmail(db, rawEmail) {
         name: abx.name,
         email: abx.email,
         av: abx.avatar_seed,
+        avatarUrl: abx.avatar_url || "",
         isAdmin: true
       };
     }
@@ -137,6 +138,7 @@ export async function resolveUserByEmail(db, rawEmail) {
       label: `AntBox AM · ${managed.join(" & ") || "Clients"} (${abx.name})`,
       dashboard: "AntBox",
       av: abx.avatar_seed,
+      avatarUrl: abx.avatar_url || "",
       amUserId: abx.id,
       scope: `${managed.join(" & ") || "Assigned clients"} Account Manager`,
       tabs: ["Live Floor", "Health", "Directory", "Performance", "Attendance", "Leave", "Tickets"]
@@ -170,6 +172,7 @@ export async function resolveUserByEmail(db, rawEmail) {
       label: `${clientId} Manager · ${teamNames.join(" & ")}`,
       dashboard: "Client",
       av: mgrName === "Kristine" ? 16 : mgrName === "Rasmus" ? 17 : 15,
+      avatarUrl: mgrTeams[0].manager_avatar_url || "",
       client: clientId,
       teams: clientId === "Kutlerri" ? "ALL" : teamNames,
       scope: `${teamNames.join(" & ")} Manager`,
@@ -199,6 +202,7 @@ export async function resolveUserByEmail(db, rawEmail) {
         : `Intern · ${cand.client_id} ${cand.team_name}${cand.alias ? ` (${cand.alias})` : ""}`,
       dashboard: "Candidate",
       av: cand.avatar_seed,
+      avatarUrl: cand.avatar_url || "",
       candidateId: cand.id,
       client: cand.client_id || null,
       teams: cand.client_id === "Qapita" ? "ALL" : (cand.team_name ? [cand.team_name] : []),
@@ -321,6 +325,7 @@ export function projectCandidateForPersona(persona, cand) {
     name: cand.name,
     role: cand.role,
     av: cand.av,
+    avatarUrl: cand.avatarUrl || "",
     client: cand.client,
     clientModel: cand.clientModel,
     alias: cand.alias,
