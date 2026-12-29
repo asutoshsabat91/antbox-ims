@@ -225,7 +225,7 @@ export function renderFloorView(data, ui) {
           <button class="seg-btn ${ui.statusFilter === "leave" ? "active" : ""}" data-status-filter="leave"><span class="seg-dot" style="background:#D49A3A"></span>Leave</button>
           <button class="seg-btn ${ui.statusFilter === "out" ? "active" : ""}" data-status-filter="out"><span class="seg-dot" style="background:#7D8390"></span>Offline</button>
         </div>
-        <button class="seg-btn" style="background:${isLightTheme ? "#FFFFFF" : "#171A21"};border:1px solid ${isLightTheme ? "var(--line)" : "rgba(255,255,255,.1)"};color:${isLightTheme ? "var(--ink)" : "#D5D9E1"}" data-action="toggle-floor-theme">${uiIcon(isLightTheme ? "moon" : "sun", 13)} ${isLightTheme ? "Dark" : "Light"}</button>
+        <button class="seg-btn" style="background:${isLightTheme ? "#FFFFFF" : "#001E40"};border:1px solid ${isLightTheme ? "var(--line)" : "rgba(230,233,237,.14)"};color:${isLightTheme ? "var(--navy)" : "#E6E9ED"}" data-action="toggle-floor-theme">${uiIcon(isLightTheme ? "moon" : "sun", 13)} ${isLightTheme ? "Dark" : "Light"}</button>
         <input id="floorSearch" class="input" style="width:196px;padding:6px 11px" placeholder="Find person or team..." value="${esc(ui.searchQuery)}">
       </div>
     </div>
@@ -235,8 +235,8 @@ export function renderFloorView(data, ui) {
         <div class="roam-window-bar">
           <div class="roam-traffic"><i></i><i></i><i></i></div>
           <div class="roam-center-mark">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 3.5 7.5v9L12 21.5l8.5-5v-9L12 2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 21.5V12m0 0 8.5-4.5M12 12 3.5 7.5" stroke="currentColor" stroke-width="1.3" stroke-opacity=".55"/></svg>
-            <span>antbox</span>
+            <img src="${isLightTheme ? "/assets/antbox-wordmark-dark.png" : "/assets/antbox-wordmark-light.png"}" alt="antbox">
+            <span class="roam-center-bar" aria-hidden="true"></span>
           </div>
           <div style="font-size:11px;color:#7D8390">
             Click <b style="color:${isLightTheme ? "var(--ink)" : "#D5D9E1"}">Drop In</b> to join audio · Click any portrait for details

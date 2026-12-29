@@ -47,18 +47,18 @@ export const iconSvg = (path, size = 16) =>
 
 export const uiIcon = (name, size = 14) => iconSvg(UI_ICONS[name] || "", size);
 
-// Sculptural Studio Portrait Monograms — authentic, editorial, zero cartoonish smiley faces
+// Sculptural Studio Portrait Monograms harmonized with AntBox Extended Navy & Plum Palette
 const STUDIO_PALETTES = [
-  ["#2C313B", "#1A1D24", "#E6E9F0"], // Graphite Slate
-  ["#3D2B24", "#241914", "#F2DFD5"], // Espresso Terracotta
-  ["#24352E", "#16211D", "#D6EAE0"], // Deep Pine
-  ["#2B3345", "#191E2A", "#DCE4F5"], // Prussian Steel
-  ["#3B3224", "#241E15", "#EFE4D0"], // Warm Umber
-  ["#362834", "#20171F", "#ECDCE9"], // Smoked Fig
-  ["#223438", "#142023", "#D4EAEF"], // Petrol Slate
-  ["#3A2C2A", "#221918", "#EFE0DD"], // Clay Ash
-  ["#2E3036", "#1C1D22", "#E4E5EA"], // Architectural Concrete
-  ["#2A3528", "#192018", "#DCE9DA"]  // Olive Charcoal
+  ["#1A3759", "#001A39", "#E6E9ED"], // AntBox Navy
+  ["#552867", "#2B1434", "#F4ECF7"], // AntBox Plum
+  ["#243E35", "#14241F", "#DCEEE6"], // Deep Pine
+  ["#334D6C", "#162A42", "#E6E9ED"], // Steel Navy
+  ["#472256", "#1C0D22", "#E8D9EE"], // Deep Orchid
+  ["#2B3B4E", "#141F2B", "#E2E8F0"], // Slate Ink
+  ["#3B3226", "#211B14", "#EFE6D8"], // Warm Umber
+  ["#203B42", "#102126", "#D9ECEF"], // Deep Petrol
+  ["#3D2A3C", "#211520", "#EFE1EE"], // Smoked Fig
+  ["#29384D", "#121D2B", "#E4EAF2"]  // Midnight Blue
 ];
 
 function getInitials(name = "", seed = 0) {
@@ -86,7 +86,7 @@ export function avatarSvg(seed = 0, name = "") {
     </defs>
     <rect width="56" height="56" rx="28" fill="url(#${gid})"/>
     <circle cx="28" cy="28" r="26.8" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-    <text x="28" y="29.5" text-anchor="middle" dominant-baseline="central" fill="${textCol}" font-family="'Plus Jakarta Sans', Inter, system-ui, sans-serif" font-size="18.5" font-weight="600" letter-spacing="-0.02em">${esc(initials)}</text>
+    <text x="28" y="29.5" text-anchor="middle" dominant-baseline="central" fill="${textCol}" font-family="'Poppins', 'Century Gothic', system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="-0.02em">${esc(initials)}</text>
   </svg>`;
 }
 
