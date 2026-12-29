@@ -577,6 +577,10 @@ document.addEventListener("click", e => {
     return runAction(async () => {
       toast("Syncing profile photos from work emails...");
       const res = await api.syncWorkPhotos();
+      if (res.needsGoogleAuth && res.googleAuthUrl) {
+        window.location.href = res.googleAuthUrl;
+        return;
+      }
       await refresh();
       const parts = [];
       if (res.fromGoogleWorkspace) parts.push(`${res.fromGoogleWorkspace} from Google Workspace`);
@@ -711,6 +715,18 @@ document.addEventListener("keydown", e => {
     if (params.get("tab")) UI.tab = params.get("tab") === "Sheet DB" ? "Directory" : params.get("tab");
     if (params.get("theme")) UI.floorTheme = params.get("theme");
     await refresh();
+    if (DATA && params.get("photosSynced") !== null) {
+      const cnt = params.get("photosSynced");
+      const gws = params.get("gws");
+      const errTxt = params.get("err");
+      toast(Number(gws) > 0
+        ? `Google Workspace connected · ${cnt} team profile photos synced`
+        : errTxt ? `Google connected (${errTxt.slice(0, 70)})` : `Photos synced (${cnt} total)`);
+      window.history.replaceState({}, "", "/");
+    } else if (params.get("photoSyncError")) {
+      toast(`Google photo sync: ${params.get("photoSyncError")}`, true);
+      window.history.replaceState({}, "", "/");
+    }
     if (DATA && params.get("drawer")) openCandidateDrawer(DATA, params.get("drawer"));
   } catch (err) {
     await showLoginPage(err.status === 401 ? "" : err.message);

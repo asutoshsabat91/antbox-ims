@@ -61,28 +61,12 @@ async function mintGoogleAccessToken({ clientEmail, privateKey, subject, scope }
   return data.access_token;
 }
 
-async function fetchGoogleWorkspacePhotos(emails) {
-  const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "";
-  const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "";
-  const adminEmail = process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL || "";
-
-  if (!clientEmail || !privateKey) {
-    return { configured: false, photos: new Map(), error: "" };
-  }
-
-  const targetEmails = new Set(emails.map(e => String(e || "").trim().toLowerCase()).filter(Boolean));
+async function fetchGoogleWorkspacePhotosWithToken(token, targetEmails, domain = "theantbox.com") {
   const photos = new Map();
   let lastError = "";
 
-  // Attempt 1: Google Admin Directory API (returns exact Workspace photos even when private to domain)
+  // Attempt 1: Admin Directory API (pulls exact Workspace photos even when private to domain)
   try {
-    const token = await mintGoogleAccessToken({
-      clientEmail,
-      privateKey,
-      subject: adminEmail || undefined,
-      scope: "https://www.googleapis.com/auth/admin.directory.user.readonly"
-    });
-    const domain = adminEmail.includes("@") ? adminEmail.split("@")[1] : "theantbox.com";
     const listRes = await fetch(
       `https://admin.googleapis.com/admin/directory/v1/users?domain=${encodeURIComponent(domain)}&maxResults=250&projection=basic`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -114,7 +98,7 @@ async function fetchGoogleWorkspacePhotos(emails) {
           }
         } catch { /* user has no thumbnail */ }
       }));
-      return { configured: true, method: "admin_directory", photos, error: "" };
+      if (photos.size > 0) return { configured: true, method: "admin_directory", photos, error: "" };
     } else {
       const errTxt = await listRes.text().catch(() => "");
       lastError = `Admin Directory (${listRes.status}): ${errTxt.slice(0, 140)}`;
@@ -123,19 +107,17 @@ async function fetchGoogleWorkspacePhotos(emails) {
     lastError = err.message;
   }
 
-  // Attempt 2: Google People API Domain Directory (directory.readonly)
+  // Attempt 2: People API Domain Directory (directory.readonly)
   try {
-    const token = await mintGoogleAccessToken({
-      clientEmail,
-      privateKey,
-      subject: adminEmail || undefined,
-      scope: "https://www.googleapis.com/auth/directory.readonly"
-    });
-    const dirRes = await fetch(
-      "https://people.googleapis.com/v1/people:listDirectoryPeople?readMask=emailAddresses,photos&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&pageSize=250",
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (dirRes.ok) {
+    let pageToken = "";
+    for (let page = 0; page < 4; page++) {
+      const url = `https://people.googleapis.com/v1/people:listDirectoryPeople?readMask=emailAddresses,photos&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&pageSize=250${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+      const dirRes = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!dirRes.ok) {
+        const errTxt = await dirRes.text().catch(() => "");
+        lastError = `People Directory (${dirRes.status}): ${errTxt.slice(0, 140)}`;
+        break;
+      }
       const dirData = await dirRes.json();
       for (const person of (dirData.people || [])) {
         const realPhoto = (person.photos || []).find(p => p.url && !p.default);
@@ -143,19 +125,94 @@ async function fetchGoogleWorkspacePhotos(emails) {
         const photoUrl = normalizeGooglePhotoUrl(realPhoto.url);
         for (const em of (person.emailAddresses || [])) {
           const addr = String(em.value || "").trim().toLowerCase();
-          if (addr && targetEmails.has(addr)) photos.set(addr, photoUrl);
+          if (addr && targetEmails.has(addr) && !photos.has(addr)) photos.set(addr, photoUrl);
         }
       }
-      return { configured: true, method: "people_directory", photos, error: "" };
-    } else {
-      const errTxt = await dirRes.text().catch(() => "");
-      lastError = `People Directory (${dirRes.status}): ${errTxt.slice(0, 140)}`;
+      if (!dirData.nextPageToken) break;
+      pageToken = dirData.nextPageToken;
     }
+    if (photos.size > 0) return { configured: true, method: "people_directory", photos, error: "" };
   } catch (err) {
     lastError = err.message;
   }
 
-  return { configured: true, photos, error: lastError };
+  return { configured: true, method: photos.size ? "google_workspace" : null, photos, error: lastError };
+}
+
+export function getGoogleOAuthConfig(req) {
+  const clientId = (process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || "").trim();
+  const proto = req?.headers?.["x-forwarded-proto"] || (process.env.VERCEL ? "https" : "http");
+  const host = req?.headers?.["x-forwarded-host"] || req?.headers?.host || "antbox-ims.vercel.app";
+  const redirectUri = `${proto}://${host}/api/auth/google-photos/callback`;
+  return { configured: Boolean(clientId && clientSecret), clientId, clientSecret, redirectUri };
+}
+
+async function refreshGoogleOAuthToken(db) {
+  const clientId = (process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "").trim();
+  const clientSecret = (process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret) return { token: "", configured: false };
+  const row = await db.get("SELECT value FROM app_state WHERE key = 'google_photos_refresh_token'");
+  if (!row?.value) return { token: "", configured: true, needsConsent: true };
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: row.value,
+      grant_type: "refresh_token"
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    return { token: "", configured: true, needsConsent: true, error: data.error_description || data.error || "Token refresh failed" };
+  }
+  return { token: data.access_token, configured: true, needsConsent: false };
+}
+
+async function fetchGoogleWorkspacePhotos(db, emails, { oauthAccessToken = "" } = {}) {
+  const targetEmails = new Set(emails.map(e => String(e || "").trim().toLowerCase()).filter(Boolean));
+  const adminEmail = (process.env.GOOGLE_WORKSPACE_ADMIN_EMAIL || "asutosh.sabat@theantbox.com").trim();
+  const domain = adminEmail.includes("@") ? adminEmail.split("@")[1] : "theantbox.com";
+
+  // Path A: Direct OAuth access token (from Google Workspace OAuth sign-in or stored refresh token)
+  let token = oauthAccessToken;
+  let oauthConfigured = Boolean((process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.GOOGLE_CLIENT_ID) && (process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET));
+  let needsConsent = false;
+  if (!token && oauthConfigured) {
+    const refreshed = await refreshGoogleOAuthToken(db);
+    token = refreshed.token || "";
+    needsConsent = Boolean(refreshed.needsConsent);
+  }
+  if (token) {
+    const res = await fetchGoogleWorkspacePhotosWithToken(token, targetEmails, domain);
+    return { ...res, oauthConfigured, needsConsent: false };
+  }
+
+  // Path B: Service Account JWT with Domain-Wide Delegation (if configured)
+  const clientEmail = (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "").trim();
+  const privateKey = (process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "").trim();
+  if (!clientEmail || !privateKey) {
+    return { configured: oauthConfigured, oauthConfigured, needsConsent: oauthConfigured ? true : false, photos: new Map(), error: "" };
+  }
+
+  let lastError = "";
+  for (const scope of [
+    "https://www.googleapis.com/auth/admin.directory.user.readonly",
+    "https://www.googleapis.com/auth/directory.readonly"
+  ]) {
+    try {
+      const saToken = await mintGoogleAccessToken({ clientEmail, privateKey, subject: adminEmail || undefined, scope });
+      const res = await fetchGoogleWorkspacePhotosWithToken(saToken, targetEmails, domain);
+      if (res.photos.size > 0) return { ...res, oauthConfigured, needsConsent: false };
+      if (res.error) lastError = res.error;
+    } catch (err) {
+      lastError = err.message;
+    }
+  }
+  return { configured: true, oauthConfigured, needsConsent, photos: new Map(), error: lastError };
 }
 
 async function fetchHrmsAndGoogleOAuthPhotos(db) {
@@ -219,7 +276,7 @@ async function fetchGravatarPhoto(email) {
   }
 }
 
-export async function syncProfilePhotosFromWorkEmails(db, { includeGravatar = true } = {}) {
+export async function syncProfilePhotosFromWorkEmails(db, { includeGravatar = true, oauthAccessToken = "" } = {}) {
   const [cands, staff, teams, hrmsPhotos] = await Promise.all([
     db.all(`
       SELECT c.id, c.name, c.email, c.avatar_url, d.client_email
@@ -239,12 +296,15 @@ export async function syncProfilePhotosFromWorkEmails(db, { includeGravatar = tr
   for (const s of staff) if (s.email) allEmails.add(s.email.toLowerCase());
   for (const t of teams) if (t.manager_email) allEmails.add(t.manager_email.toLowerCase());
 
-  const gws = await fetchGoogleWorkspacePhotos([...allEmails]);
+  const gws = await fetchGoogleWorkspacePhotos(db, [...allEmails], { oauthAccessToken });
 
   const stats = {
     ok: true,
     hrmsConnected: hrmsPhotos.connected,
     googleWorkspaceConfigured: gws.configured,
+    googleOAuthConfigured: Boolean(gws.oauthConfigured),
+    needsGoogleAuth: Boolean(gws.needsConsent),
+    googleAuthUrl: gws.needsConsent ? "/api/auth/google-photos/start" : null,
     googleWorkspaceMethod: gws.method || null,
     googleWorkspaceError: gws.error || "",
     fromHrmsProfile: 0,

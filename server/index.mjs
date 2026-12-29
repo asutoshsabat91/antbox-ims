@@ -36,6 +36,8 @@ const PUBLIC_API_ROUTES = new Set([
   "/api/auth/me",
   "/api/auth/directory",
   "/api/auth/persona",
+  "/api/auth/google-photos/start",
+  "/api/auth/google-photos/callback",
   "/api/integrations/hrms/webhook"
 ]);
 

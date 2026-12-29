@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { seedDatabase } from "../../db/seed.mjs";
 import { getAppState } from "../queries.mjs";
 import {
@@ -6,7 +7,7 @@ import {
   flushHrmsOutbox, importHrmsRecords, verifyWebhookSignature
 } from "../hrms-connector.mjs";
 import { pushClockToAntBoxPeopleDb } from "../hrms-db-bridge.mjs";
-import { syncProfilePhotosFromWorkEmails, pushProfilePhotoToAntBoxPeopleDb } from "../photo-sync.mjs";
+import { syncProfilePhotosFromWorkEmails, pushProfilePhotoToAntBoxPeopleDb, getGoogleOAuthConfig } from "../photo-sync.mjs";
 import { HttpError } from "../router.mjs";
 
 function parseCsvText(csvText) {
@@ -262,6 +263,77 @@ export function registerIntegrationRoutes(router) {
       return res.end();
     }
     res.writeHead(404);
+    res.end();
+  });
+
+  router.get("/api/auth/google-photos/start", async ({ req, res }) => {
+    const oauth = getGoogleOAuthConfig(req);
+    if (!oauth.configured) {
+      throw new HttpError(400, "Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in Vercel Environment Variables first.");
+    }
+    const secret = process.env.SESSION_SECRET || "antbox-ims-dev-session-secret";
+    const ts = String(Date.now());
+    const sig = crypto.createHmac("sha256", secret).update(ts).digest("base64url");
+    const state = `${ts}.${sig}`;
+    const params = new URLSearchParams({
+      client_id: oauth.clientId,
+      redirect_uri: oauth.redirectUri,
+      response_type: "code",
+      access_type: "offline",
+      prompt: "consent",
+      include_granted_scopes: "true",
+      scope: "https://www.googleapis.com/auth/admin.directory.user.readonly https://www.googleapis.com/auth/directory.readonly",
+      state
+    });
+    res.writeHead(302, { Location: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` });
+    res.end();
+  });
+
+  router.get("/api/auth/google-photos/callback", async ({ db, req, res, query }) => {
+    const code = query.get("code") || "";
+    const state = query.get("state") || "";
+    const errParam = query.get("error") || "";
+    if (errParam || !code) {
+      res.writeHead(302, { Location: `/?photoSyncError=${encodeURIComponent(errParam || "cancelled")}` });
+      return res.end();
+    }
+    const secret = process.env.SESSION_SECRET || "antbox-ims-dev-session-secret";
+    const [ts, sig] = state.split(".");
+    const expected = ts ? crypto.createHmac("sha256", secret).update(ts).digest("base64url") : "";
+    if (!ts || !sig || sig !== expected || Date.now() - Number(ts) > 15 * 60 * 1000) {
+      res.writeHead(302, { Location: "/?photoSyncError=invalid_state" });
+      return res.end();
+    }
+    const oauth = getGoogleOAuthConfig(req);
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: oauth.clientId,
+        client_secret: oauth.clientSecret,
+        redirect_uri: oauth.redirectUri,
+        grant_type: "authorization_code"
+      })
+    });
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenData.access_token) {
+      res.writeHead(302, { Location: `/?photoSyncError=${encodeURIComponent(tokenData.error_description || tokenData.error || "token_exchange_failed")}` });
+      return res.end();
+    }
+    if (tokenData.refresh_token) {
+      await db.run(
+        "INSERT INTO app_state (key, value) VALUES ('google_photos_refresh_token', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        tokenData.refresh_token
+      );
+    }
+    const result = await syncProfilePhotosFromWorkEmails(db, {
+      includeGravatar: false,
+      oauthAccessToken: tokenData.access_token
+    });
+    res.writeHead(302, {
+      Location: `/?photosSynced=${result.totalWithPhotos}&gws=${result.fromGoogleWorkspace}&err=${encodeURIComponent(result.googleWorkspaceError || "")}`
+    });
     res.end();
   });
 
