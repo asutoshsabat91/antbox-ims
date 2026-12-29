@@ -71,89 +71,109 @@ export const INITIAL_WORK_DATE = "2026-12-23";
 const slugEmail = name =>
   name.toLowerCase().replace(/[^a-z\s]/g, "").trim().replace(/\s+/g, ".") + "@theantbox.com";
 
-export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
+export async function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
+  let db = getDb(dbPath);
+
   if (reset) {
-    closeDb();
-    for (const suffix of ["", "-wal", "-shm"]) {
-      const f = dbPath + suffix;
-      if (fs.existsSync(f)) fs.unlinkSync(f);
+    if (db.engine === "postgres") {
+      // ONLY drops the isolated `ims` schema — NEVER touches AntBox People HRMS tables in `public`!
+      await db.exec("DROP SCHEMA IF EXISTS ims CASCADE; CREATE SCHEMA ims;");
+    } else {
+      await closeDb();
+      for (const suffix of ["", "-wal", "-shm"]) {
+        const f = dbPath + suffix;
+        if (fs.existsSync(f)) fs.unlinkSync(f);
+      }
+      db = getDb(dbPath);
     }
   }
 
-  const db = getDb(dbPath);
-  initSchema(db);
+  await initSchema(db);
 
-  const existing = db.prepare("SELECT COUNT(*) AS cnt FROM candidates").get().cnt;
+  const existingRow = await db.get("SELECT COUNT(*) AS cnt FROM candidates");
+  const existing = Number(existingRow?.cnt || 0);
   if (existing > 0 && !reset) {
-    // Ensure hrms_connection_config singleton always exists
-    db.prepare(`
-      INSERT OR IGNORE INTO hrms_connection_config (id, base_url, api_key, session_cookie, webhook_secret, external_db_url)
-      VALUES (1, ?, ?, ?, ?, ?)
-    `).run(
+    await db.run(
+      `INSERT INTO hrms_connection_config (id, base_url, api_key, session_cookie, webhook_secret, external_db_url)
+       VALUES (1, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO NOTHING`,
       (process.env.HRMS_BASE_URL || "https://people.theantbox.com").replace(/\/+$/, ""),
-      process.env.HRMS_API_KEY || "",
+      process.env.HRMS_API_TOKEN || process.env.HRMS_API_KEY || "",
       process.env.HRMS_SESSION_COOKIE || "",
       process.env.HRMS_WEBHOOK_SECRET || "antbox-hrms-webhook-secret",
       process.env.HRMS_DATABASE_URL || ""
     );
-    return { seeded: false, candidates: existing };
+    return { seeded: false, candidates: existing, engine: db.engine };
   }
 
-  db.exec("BEGIN");
-  try {
-    // 0. App State & HRMS Connection Config
-    const insState = db.prepare("INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)");
-    insState.run("current_work_date", INITIAL_WORK_DATE);
-    insState.run("master_sheet_id", process.env.MASTER_TEAMS_SHEET_ID || "1CELkILlj04aYJEK9NxNsSTEdzh1-JJCSIVFDIQ1W948");
-    insState.run("qapita_sheet_id", process.env.QAPITA_METRICS_SHEET_ID || "1cMWWSf7JjirQUxXWPwe0pZMDd7-ZZ31aMabWeymWIa4");
+  await db.transaction(async tx => {
+    // 0. App State & AntBox People Connection Config
+    const upsertState = (k, v) => tx.run(
+      "INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      k, v
+    );
+    await upsertState("current_work_date", INITIAL_WORK_DATE);
+    await upsertState("master_sheet_id", process.env.MASTER_TEAMS_SHEET_ID || "1CELkILlj04aYJEK9NxNsSTEdzh1-JJCSIVFDIQ1W948");
+    await upsertState("qapita_sheet_id", process.env.QAPITA_METRICS_SHEET_ID || "1cMWWSf7JjirQUxXWPwe0pZMDd7-ZZ31aMabWeymWIa4");
 
-    db.prepare(`
-      INSERT OR REPLACE INTO hrms_connection_config
-      (id, base_url, auth_mode, api_key, session_cookie, webhook_secret, external_db_url, employees_path, attendance_path, clock_path, leaves_path, auto_sync_enabled, poll_interval_sec, last_probe_status, last_probe_detail, last_sync_summary)
-      VALUES (1, ?, 'api_key', ?, ?, ?, ?, '/api/ims-sync/employees', '/api/ims-sync/attendance', '/api/ims-sync/clock', '/api/ims-sync/leaves', 0, 60, 'ready', 'Configured for https://people.theantbox.com (AntBox People · Next.js + Auth.js)', '42 employees mapped by @theantbox.com email & Emp ID')
-    `).run(
+    await tx.run(
+      `INSERT INTO hrms_connection_config
+       (id, base_url, auth_mode, api_key, session_cookie, webhook_secret, external_db_url, employees_path, attendance_path, clock_path, leaves_path, auto_sync_enabled, poll_interval_sec, last_probe_status, last_probe_detail, last_sync_summary)
+       VALUES (1, ?, 'bearer', ?, ?, ?, ?, '/api/gas/employees', '/api/ims-sync/attendance', '/api/ims-sync/clock', '/api/ims-sync/leaves', 0, 60, 'ready', 'Ready to sync with AntBox People (people.theantbox.com)', '45 team members mapped by work email')
+       ON CONFLICT(id) DO UPDATE SET base_url = excluded.base_url`,
       (process.env.HRMS_BASE_URL || "https://people.theantbox.com").replace(/\/+$/, ""),
-      process.env.HRMS_API_KEY || "",
+      process.env.HRMS_API_TOKEN || process.env.HRMS_API_KEY || "",
       process.env.HRMS_SESSION_COOKIE || "",
       process.env.HRMS_WEBHOOK_SECRET || "antbox-hrms-webhook-secret",
       process.env.HRMS_DATABASE_URL || ""
     );
 
-    // 1. AntBox Users (Rohit Admin + Account Managers)
-    const insUser = db.prepare(
-      "INSERT OR REPLACE INTO antbox_users (id, name, email, role, title, avatar_seed, status, clock_in, clock_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    insUser.run("abx-1", "Rohit", "rohit@theantbox.com", "admin", "Admin (AntBox Owner)", 12, "in", "08:50", "");
-    insUser.run("abx-2", "Ishita Pattnaik", "ishita.pattnaik@theantbox.com", "account_manager", "Account Manager (Light)", 13, "in", "09:00", "");
-    insUser.run("abx-3", "Sukhman", "sukhman@theantbox.com", "account_manager", "Account Manager (Qapita)", 15, "in", "09:05", "");
-    insUser.run("abx-4", "Rahul Sharma", "rahul@theantbox.com", "account_manager", "Account Manager (Kutlerri)", 14, "in", "09:10", "");
+    // 1. AntBox Users (Rohit Admin + Separate Account Managers)
+    const users = [
+      ["abx-1", "Rohit", "rohit@theantbox.com", "admin", "Admin (AntBox Owner)", 12, "in", "08:50", ""],
+      ["abx-2", "Ishita Pattnaik", "ishita.pattnaik@theantbox.com", "account_manager", "Account Manager (Light)", 13, "in", "09:00", ""],
+      ["abx-3", "Sukhman", "sukhman@theantbox.com", "account_manager", "Account Manager (Qapita)", 15, "in", "09:05", ""],
+      ["abx-4", "Rahul Sharma", "rahul@theantbox.com", "account_manager", "Account Manager (Kutlerri)", 14, "in", "09:10", ""]
+    ];
+    for (const u of users) {
+      await tx.run(
+        `INSERT INTO antbox_users (id, name, email, role, title, avatar_seed, status, clock_in, clock_out)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email, title = excluded.title`,
+        ...u
+      );
+    }
 
     // 2. Clients
-    const insClient = db.prepare(
-      "INSERT OR REPLACE INTO clients (id, name, model, am_user_id, head_name, industry, sheet_last_sync, leave_policy, tool_access_policy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    insClient.run(
-      "Light", "Light", "Task-based", "abx-2", "Ron", "AI Finance & ERP", null,
-      "AntBox AM (Ishita Pattnaik) approves/rejects leave. Client Manager sees request read-only.",
-      "Intern -> Manager or Client Manager -> AntBox AM tickets."
-    );
-    insClient.run(
-      "Qapita", "Qapita", "Target-based", "abx-3", "Qapita Manager",
-      "Equity & Cap-Table SaaS · Single Team / Single Manager", "Today, 09:00 AM",
-      "Qapita Manager approves/rejects directly (AntBox not required).",
-      "Intern -> Manager or Manager <-> AntBox AM tickets."
-    );
-    insClient.run(
-      "Kutlerri", "Kutlerri", "Internal Review", "abx-4", "Kutlerri Head",
-      "No IMS Score · Leave via people.theantbox.com · Tools Internal", null,
-      "Intern emails manager -> applies on people.theantbox.com -> HR confirms -> shown in IMS.",
-      "Handled internally by Kutlerri outside IMS."
-    );
+    const clients = [
+      [
+        "Light", "Light", "Task-based", "abx-2", "Ron", "AI Finance & ERP", null,
+        "Ishita Pattnaik (AntBox AM) approves or declines leave requests. Light managers can view status.",
+        "Team members raise requests to managers; managers coordinate with AntBox."
+      ],
+      [
+        "Qapita", "Qapita", "Target-based", "abx-3", "Qapita Manager",
+        "Equity & Cap-Table SaaS · Single Team", "Today, 09:00 AM",
+        "Qapita Manager approves or declines leave requests directly.",
+        "Team members raise requests to managers; managers coordinate with AntBox."
+      ],
+      [
+        "Kutlerri", "Kutlerri", "Internal Review", "abx-4", "Kutlerri Head",
+        "Internal Review · Leave via AntBox People", null,
+        "Intern emails manager, applies on AntBox People, and approved time off appears here.",
+        "Managed directly by Kutlerri."
+      ]
+    ];
+    for (const cl of clients) {
+      await tx.run(
+        `INSERT INTO clients (id, name, model, am_user_id, head_name, industry, sheet_last_sync, leave_policy, tool_access_policy)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET am_user_id = excluded.am_user_id, head_name = excluded.head_name`,
+        ...cl
+      );
+    }
 
     // 3. Client Teams
-    const insTeam = db.prepare(
-      "INSERT OR REPLACE INTO client_teams (id, client_id, name, manager_name, manager_email, seats, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    );
     const teamsDef = [
       ["team-light-csm", "Light", "CSM", "Kristine", "kristine@light.inc", 6, 1],
       ["team-light-ld", "Light", "L&D / Knowledge Base", "Kristine", "kristine@light.inc", 5, 2],
@@ -168,51 +188,50 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
     ];
     const teamIdByName = new Map();
     for (const row of teamsDef) {
-      insTeam.run(...row);
+      await tx.run(
+        `INSERT INTO client_teams (id, client_id, name, manager_name, manager_email, seats, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET manager_name = excluded.manager_name, manager_email = excluded.manager_email`,
+        ...row
+      );
       teamIdByName.set(`${row[1]}|${row[2]}`, row[0]);
     }
 
-    // 3b. Qapita Standard Metrics (shared sheet standards)
-    const insStd = db.prepare(
-      "INSERT OR REPLACE INTO qapita_standard_metrics (metric_key, label, standard_value, weight, sheet_column, sort_order) VALUES (?, ?, ?, ?, ?, ?)"
-    );
-    insStd.run("calls", "Outbound Calls", 50, 0.40, "Col C", 1);
-    insStd.run("demos", "Demos Booked", 5, 0.35, "Col D", 2);
-    insStd.run("followups", "Follow-ups", 30, 0.25, "Col E", 3);
+    // 3b. Qapita Standard Benchmarks
+    const stds = [
+      ["calls", "Outbound Calls", 50, 0.40, "Col C", 1],
+      ["demos", "Demos Booked", 5, 0.35, "Col D", 2],
+      ["followups", "Follow-ups", 30, 0.25, "Col E", 3]
+    ];
+    for (const s of stds) {
+      await tx.run(
+        `INSERT INTO qapita_standard_metrics (metric_key, label, standard_value, weight, sheet_column, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(metric_key) DO UPDATE SET standard_value = excluded.standard_value, weight = excluded.weight`,
+        ...s
+      );
+    }
 
-    // 4. Master Candidates + Deployments + Attendance Records + Tasks + Metrics + Calendar
-    const insCand = db.prepare(`
-      INSERT OR REPLACE INTO candidates
-      (id, emp_id, name, email, role, avatar_seed, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance, hrms_user_id, hrms_last_synced_at, weekly_score, monthly_score, trend_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    const insDep = db.prepare(
-      "INSERT OR REPLACE INTO client_deployments (id, candidate_id, client_id, team_id, alias, client_email, iim_manager, cohort, calling_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    const insAtt = db.prepare(`
-      INSERT OR REPLACE INTO hrms_attendance_records
-      (candidate_id, work_date, shift_label, status, clock_in, clock_out, elapsed_minutes, source, sync_status, external_ref)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)
-    `);
-    const insTask = db.prepare(
-      "INSERT OR REPLACE INTO action_items (id, candidate_id, work_date, rolled_over_from, title, tag, status, manager_reviewed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    const insMetric = db.prepare(
-      "INSERT OR REPLACE INTO qapita_metrics (candidate_id, calls, calls_target, demos, demos_target, followups, followups_target) VALUES (?, ?, 50, ?, 5, ?, 30)"
-    );
-    const insCal = db.prepare(
-      "INSERT OR REPLACE INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    );
-
-    // Unassigned AntBox Bench Candidate: Natasha
-    insCand.run(
+    // 4. Unassigned AntBox Bench Candidate: Natasha
+    await tx.run(
+      `INSERT INTO candidates
+       (id, emp_id, name, email, role, avatar_seed, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance, hrms_user_id, hrms_last_synced_at, weekly_score, monthly_score, trend_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO NOTHING`,
       "cand-natasha", "ABX-0001", "Natasha", "natasha@theantbox.com",
-      "Candidate (AntBox Pool)", 11, "in", "09:00", "", "10:00 AM – 6:30 PM", 9.0, 4.0, "ppl_0001", INITIAL_WORK_DATE + " 09:00", null, null, null
+      "Available Candidate", 11, "in", "09:00", "", "10:00 AM – 6:30 PM", 9.0, 4.0, "ppl_0001", INITIAL_WORK_DATE + " 09:00", null, null, null
     );
-    insAtt.run("cand-natasha", INITIAL_WORK_DATE, "10:00 AM – 6:30 PM", "in", "09:00", "", 222, "AntBox People HRMS", "ppl_att_0001");
+    await tx.run(
+      `INSERT INTO hrms_attendance_records
+       (candidate_id, work_date, shift_label, status, clock_in, clock_out, elapsed_minutes, source, sync_status, external_ref)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)
+       ON CONFLICT(candidate_id, work_date) DO NOTHING`,
+      "cand-natasha", INITIAL_WORK_DATE, "10:00 AM – 6:30 PM", "in", "09:00", "", 222, "AntBox People", "ppl_att_0001"
+    );
 
-    // Light (34 interns) — Shift 2:00 – 10:00 PM (matching people.theantbox.com!)
-    LIGHT_RAW.forEach(([alias, name, team, manager, iimManager, _head, antboxEmail, lightEmail], idx) => {
+    // Light (34 interns)
+    for (let idx = 0; idx < LIGHT_RAW.length; idx++) {
+      const [alias, name, team, manager, iimManager, _head, antboxEmail, lightEmail] = LIGHT_RAW[idx];
       const id = `cand-l-${idx + 1}`;
       const status = idx === 4 || idx === 17 ? "leave" : (idx === 14 || idx === 28 ? "out" : "in");
       const baseTasks = SAMPLE_TASKS_BY_TEAM[team] || SAMPLE_TASKS_BY_TEAM["CSM"];
@@ -224,31 +243,50 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
       const paidBal = Number((8.5 - (idx % 3) * 0.5).toFixed(1));
       const sickBal = Number((4.0 - (idx % 2) * 0.5).toFixed(1));
 
-      insCand.run(
+      await tx.run(
+        `INSERT INTO candidates
+         (id, emp_id, name, email, role, avatar_seed, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance, hrms_user_id, hrms_last_synced_at, weekly_score, monthly_score, trend_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
         id, `ABX-L${101 + idx}`, name, antboxEmail || slugEmail(name), "Intern", idx % 18,
         status, clkIn, clkOut, "2:00 – 10:00 PM", paidBal, sickBal,
         `ppl_L${101 + idx}`, INITIAL_WORK_DATE + " " + (clkIn || "09:00"),
         Math.min(98, daily + 8), Math.min(96, daily + 4), JSON.stringify(trend)
       );
-      insDep.run(
+      await tx.run(
+        `INSERT INTO client_deployments (id, candidate_id, client_id, team_id, alias, client_email, iim_manager, cohort, calling_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
         `dep-l-${idx + 1}`, id, "Light", teamIdByName.get(`Light|${team}`),
         alias, lightEmail || "", iimManager, "", ""
       );
-      insAtt.run(id, INITIAL_WORK_DATE, "2:00 – 10:00 PM", status, clkIn, clkOut, status === "in" ? 210 + (idx * 7) % 90 : 0, "AntBox People HRMS", `ppl_att_L${101 + idx}`);
-      baseTasks.forEach((title, ti) => {
+      await tx.run(
+        `INSERT INTO hrms_attendance_records
+         (candidate_id, work_date, shift_label, status, clock_in, clock_out, elapsed_minutes, source, sync_status, external_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)
+         ON CONFLICT(candidate_id, work_date) DO NOTHING`,
+        id, INITIAL_WORK_DATE, "2:00 – 10:00 PM", status, clkIn, clkOut, status === "in" ? 210 + (idx * 7) % 90 : 0, "AntBox People", `ppl_att_L${101 + idx}`
+      );
+      for (let ti = 0; ti < baseTasks.length; ti++) {
         let taskStatus = "not_started";
         if (ti < doneCount) taskStatus = "completed";
         else if (ti === doneCount) taskStatus = "in_progress";
         const rolledFrom = ti === 0 && idx % 3 === 0 ? "2026-12-22" : "";
-        insTask.run(`${id}-t${ti}`, id, INITIAL_WORK_DATE, rolledFrom, title, team.split(" ")[0], taskStatus, ti === 0 ? 1 : 0);
-      });
-      insCal.run(`${id}-cal1`, id, "14:00", "14:20", `Light ${team.split(" ")[0]} Daily Stand-up`, manager, 0);
-      insCal.run(`${id}-cal2`, id, "16:30", "17:15", iimManager ? `Implementation Sync w/ ${iimManager}` : `${team.split(" ")[0]} Sprint Review`, iimManager || manager, 1);
-      insCal.run(`${id}-cal3`, id, "19:00", "19:30", "AntBox Proof-of-Work Check-in", "Ishita Pattnaik", 0);
-    });
+        await tx.run(
+          `INSERT INTO action_items (id, candidate_id, work_date, rolled_over_from, title, tag, status, manager_reviewed)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO NOTHING`,
+          `${id}-t${ti}`, id, INITIAL_WORK_DATE, rolledFrom, baseTasks[ti], team.split(" ")[0], taskStatus, ti === 0 ? 1 : 0
+        );
+      }
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal1`, id, "14:00", "14:20", `Light ${team.split(" ")[0]} Daily Stand-up`, manager, 0);
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal2`, id, "16:30", "17:15", iimManager ? `Implementation Sync w/ ${iimManager}` : `${team.split(" ")[0]} Sprint Review`, iimManager || manager, 1);
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal3`, id, "19:00", "19:30", "AntBox Daily Check-in", "Ishita Pattnaik", 0);
+    }
 
-    // Qapita (10 interns — single team, single manager)
-    QAPITA_RAW.forEach(([name, email, role, callingStatus, cohort], idx) => {
+    // Qapita (10 interns)
+    for (let idx = 0; idx < QAPITA_RAW.length; idx++) {
+      const [name, email, role, callingStatus, cohort] = QAPITA_RAW[idx];
       const id = `cand-q-${idx + 1}`;
       const status = idx === 3 ? "leave" : (callingStatus === "Not started" && idx === 9 ? "out" : "in");
       const isRamped = cohort.includes("Cohort 2");
@@ -260,86 +298,121 @@ export function seedDatabase(dbPath = DEFAULT_DB_PATH, { reset = false } = {}) {
       const clkIn = status === "in" ? CLOCK_TIMES[(idx + 2) % CLOCK_TIMES.length] : "";
       const clkOut = status === "out" ? "Not clocked in" : "";
 
-      insCand.run(
+      await tx.run(
+        `INSERT INTO candidates
+         (id, emp_id, name, email, role, avatar_seed, hrms_status, clock_in, clock_out, shift_label, paid_leave_balance, sick_leave_balance, hrms_user_id, hrms_last_synced_at, weekly_score, monthly_score, trend_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
         id, `ABX-Q${201 + idx}`, name, email, role, (idx + 6) % 18,
         status, clkIn, clkOut, "9:30 AM – 6:30 PM", 8.0, 4.0,
         `ppl_Q${201 + idx}`, INITIAL_WORK_DATE + " " + (clkIn || "09:30"),
         wk, Math.max(0, wk - 2), JSON.stringify(trend)
       );
-      insDep.run(
+      await tx.run(
+        `INSERT INTO client_deployments (id, candidate_id, client_id, team_id, alias, client_email, iim_manager, cohort, calling_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
         `dep-q-${idx + 1}`, id, "Qapita", teamIdByName.get("Qapita|Qapita Calling Team"),
         "", "", "", cohort, callingStatus
       );
-      insAtt.run(id, INITIAL_WORK_DATE, "9:30 AM – 6:30 PM", status, clkIn, clkOut, status === "in" ? 240 + idx * 11 : 0, "AntBox People HRMS", `ppl_att_Q${201 + idx}`);
-      insMetric.run(id, calls, demos, followups);
-      insCal.run(`${id}-cal1`, id, "09:30", "09:45", "Qapita Calling Pod Morning Blitz", "Qapita Manager", 0);
-      insCal.run(`${id}-cal2`, id, "13:00", "13:30", "Cap-Table Discovery Call Review", "Qapita Manager", 1);
-      insCal.run(`${id}-cal3`, id, "16:30", "17:00", "Daily Calling Metrics Sheet Sync", "Qapita Manager", 0);
-    });
+      await tx.run(
+        `INSERT INTO hrms_attendance_records
+         (candidate_id, work_date, shift_label, status, clock_in, clock_out, elapsed_minutes, source, sync_status, external_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)
+         ON CONFLICT(candidate_id, work_date) DO NOTHING`,
+        id, INITIAL_WORK_DATE, "9:30 AM – 6:30 PM", status, clkIn, clkOut, status === "in" ? 240 + idx * 11 : 0, "AntBox People", `ppl_att_Q${201 + idx}`
+      );
+      await tx.run(
+        `INSERT INTO qapita_metrics (candidate_id, calls, calls_target, demos, demos_target, followups, followups_target)
+         VALUES (?, ?, 50, ?, 5, ?, 30)
+         ON CONFLICT(candidate_id) DO NOTHING`,
+        id, calls, demos, followups
+      );
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal1`, id, "09:30", "09:45", "Qapita Calling Pod Morning Blitz", "Qapita Manager", 0);
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal2`, id, "13:00", "13:30", "Cap-Table Discovery Call Review", "Qapita Manager", 1);
+      await tx.run("INSERT INTO calendar_events (id, candidate_id, start_time, end_time, title, host, is_next) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING", `${id}-cal3`, id, "16:30", "17:00", "Daily Performance Sync", "Qapita Manager", 0);
+    }
 
-    // Seed initial Qapita dump log entry
-    db.prepare(
-      "INSERT INTO qapita_metric_dumps (candidate_id, dump_date, calls, demos, followups, computed_score, synced_to_sheet, sync_note, dumped_by) VALUES (?, ?, 42, 4, 22, 80, 1, 'Initial morning sheet sync', 'Qapita Manager')"
-    ).run("cand-q-1", INITIAL_WORK_DATE);
+    await tx.run(
+      "INSERT INTO qapita_metric_dumps (candidate_id, dump_date, calls, demos, followups, computed_score, synced_to_sheet, sync_note, dumped_by) VALUES (?, ?, 42, 4, 22, 80, 1, 'Initial morning update', 'Qapita Manager')",
+      "cand-q-1", INITIAL_WORK_DATE
+    );
 
     // 5. Candidate Leaves
-    const insLeave = db.prepare(
-      "INSERT OR REPLACE INTO leaves (id, candidate_id, dates, day_indices_json, reason, status, manager_checked, decided_by, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    insLeave.run("lv1", "cand-l-5", "22–23 Dec", "[0,1]", "University Semester Exams", "Approved", 1, "Ishita Pattnaik", "HRMS");
-    insLeave.run("lv2", "cand-l-10", "26 Dec", "[4]", "Family travel", "Pending", 0, "", "IMS");
-    insLeave.run("lv3", "cand-l-18", "23 Dec", "[1]", "Medical appointment", "Approved", 1, "Ishita Pattnaik", "HRMS");
-    insLeave.run("lv4", "cand-q-4", "22–23 Dec", "[0,1]", "Family function", "Approved", 1, "Qapita Manager", "IMS");
-    insLeave.run("lv5", "cand-q-1", "25 Dec", "[3]", "Personal leave", "Pending", 0, "", "IMS");
-    insLeave.run("lv6", "cand-l-12", "24 Dec", "[2]", "College viva", "Approved", 1, "Ishita Pattnaik", "IMS");
+    const leaves = [
+      ["lv1", "cand-l-5", "22–23 Dec", "[0,1]", "University Semester Exams", "Approved", 1, "Ishita Pattnaik", "HRMS"],
+      ["lv2", "cand-l-10", "26 Dec", "[4]", "Family travel", "Pending", 0, "", "IMS"],
+      ["lv3", "cand-l-18", "23 Dec", "[1]", "Medical appointment", "Approved", 1, "Ishita Pattnaik", "HRMS"],
+      ["lv4", "cand-q-4", "22–23 Dec", "[0,1]", "Family function", "Approved", 1, "Qapita Manager", "IMS"],
+      ["lv5", "cand-q-1", "25 Dec", "[3]", "Personal leave", "Pending", 0, "", "IMS"],
+      ["lv6", "cand-l-12", "24 Dec", "[2]", "College viva", "Approved", 1, "Ishita Pattnaik", "IMS"]
+    ];
+    for (const lv of leaves) {
+      await tx.run(
+        "INSERT INTO leaves (id, candidate_id, dates, day_indices_json, reason, status, manager_checked, decided_by, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+        ...lv
+      );
+    }
 
-    // 5b. Manager Leaves (Visible to Managers & Rohit ONLY — NEVER interns)
-    const insMgrLeave = db.prepare(
-      "INSERT OR REPLACE INTO manager_leaves (id, manager_name, manager_role, client_id, dates, day_indices_json, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    insMgrLeave.run("mlv1", "Kristine", "Light Manager (CSM & L&D)", "Light", "25 Dec", "[3]", "Christmas Holiday", "Approved");
-    insMgrLeave.run("mlv2", "Rasmus", "Light Manager (Implementation)", "Light", "26 Dec", "[4]", "Annual Leave", "Approved");
-    insMgrLeave.run("mlv3", "Ishita Pattnaik", "AntBox Account Manager (Light)", "Light", "24 Dec", "[2]", "Half-day personal", "Approved");
+    // 5b. Manager Leaves
+    const mgrLeaves = [
+      ["mlv1", "Kristine", "Light Manager (CSM & L&D)", "Light", "25 Dec", "[3]", "Christmas Holiday", "Approved"],
+      ["mlv2", "Rasmus", "Light Manager (Implementation)", "Light", "26 Dec", "[4]", "Annual Leave", "Approved"],
+      ["mlv3", "Ishita Pattnaik", "AntBox Account Manager (Light)", "Light", "24 Dec", "[2]", "Half-day personal", "Approved"]
+    ];
+    for (const ml of mgrLeaves) {
+      await tx.run(
+        "INSERT INTO manager_leaves (id, manager_name, manager_role, client_id, dates, day_indices_json, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+        ...ml
+      );
+    }
 
-    // 6. Tickets (Intern -> Managers, and Managers <-> Managers; NO Intern <-> Intern)
-    const insTk = db.prepare(
-      "INSERT OR REPLACE INTO tickets (id, type, subject, created_by, created_by_role, assigned_to, cc_to, client_id, target_candidate_id, status, priority, is_replacement, created_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    const insMsg = db.prepare(
-      "INSERT INTO ticket_messages (ticket_id, author, message, time_label) VALUES (?, ?, ?, ?)"
-    );
-    insTk.run("TK-501", "Tool access", "Light Staging Sandbox + Linear access for Philips P", "Piyush Pandey", "candidate", "Rasmus", "Ishita Pattnaik", "Light", "cand-l-10", "Open", "High", 0, "Today, 09:40");
-    insMsg.run("TK-501", "Piyush Pandey", "Hi Rasmus, requesting staging sandbox & Linear credentials for Habib Koubaa's ERP implementation account.", "09:40");
+    // 6. Tickets
+    const tks = [
+      ["TK-501", "Tool access", "Light Staging Sandbox + Linear access for Philips P", "Piyush Pandey", "candidate", "Rasmus", "Ishita Pattnaik", "Light", "cand-l-10", "Open", "High", 0, "Today, 09:40"],
+      ["TK-502", "Tool access", "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)", "Kristine", "manager", "Ishita Pattnaik", "", "Light", "cand-l-1", "Open", "High", 0, "Today, 09:20"],
+      ["TK-503", "New candidate", "Start dialer onboarding for Cohort 3 (Soumya & Monjita)", "Qapita Manager", "manager", "Sukhman", "Rohit", "Qapita", null, "Open", "High", 0, "Today, 09:05"],
+      ["TK-504", "General", "Confirm Kutlerri first cohort assignment from Available Pool", "Rohit", "antbox", "Rahul Sharma", "", "Kutlerri", "cand-natasha", "Forwarded", "Normal", 0, "Yesterday"]
+    ];
+    for (const tk of tks) {
+      await tx.run(
+        "INSERT INTO tickets (id, type, subject, created_by, created_by_role, assigned_to, cc_to, client_id, target_candidate_id, status, priority, is_replacement, created_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+        ...tk
+      );
+    }
+    const msgs = [
+      ["TK-501", "Piyush Pandey", "Hi Rasmus, requesting staging sandbox & Linear access for Habib Koubaa's ERP implementation account.", "09:40"],
+      ["TK-502", "Kristine", "Sydney needs a HubSpot seat to log CSM QBR notes. Requesting AntBox AM provisioning.", "09:20"],
+      ["TK-503", "Qapita Manager", "Soumya Rautray & Monjita Sarkar are marked 'Not started' — please activate calling IDs.", "09:05"],
+      ["TK-504", "Rohit", "Kutlerri workspace is ready. Confirm whether Natasha should be assigned here.", "Yesterday"]
+    ];
+    for (const m of msgs) {
+      await tx.run("INSERT INTO ticket_messages (ticket_id, author, message, time_label) VALUES (?, ?, ?, ?)", ...m);
+    }
 
-    insTk.run("TK-502", "Tool access", "HubSpot Enterprise seat for Sydney (Shinjini Majumdar)", "Kristine", "manager", "Ishita Pattnaik", "", "Light", "cand-l-1", "Open", "High", 0, "Today, 09:20");
-    insMsg.run("TK-502", "Kristine", "Sydney needs a HubSpot seat to log CSM QBR notes. Requesting AntBox AM provisioning.", "09:20");
+    // 7. Attendance Sync Activity Log
+    const events = [
+      ["EVT-9908", "cand-l-1", "AntBox People → IMS", "Shinjini Majumdar (Sydney) started her day on AntBox People", "08:54"],
+      ["EVT-9910", "cand-l-10", "IMS → AntBox People", "Piyush Pandey (Philips P) started his day in AntBox IMS", "09:05"],
+      ["EVT-9912", "cand-q-1", "AntBox People → IMS", "Arunima Mukhopadhyay started her day on AntBox People", "09:18"],
+      ["EVT-9914", "cand-l-31", "IMS → AntBox People", "Dhruv Mishra (Drew) started his day in AntBox IMS", "09:31"]
+    ];
+    for (const ev of events) {
+      await tx.run(
+        "INSERT INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_code) DO NOTHING",
+        ...ev
+      );
+    }
+  });
 
-    insTk.run("TK-503", "New candidate", "Start dialer onboarding for Cohort 3 (Soumya & Monjita)", "Qapita Manager", "manager", "Sukhman", "Rohit", "Qapita", null, "Open", "High", 0, "Today, 09:05");
-    insMsg.run("TK-503", "Qapita Manager", "Soumya Rautray & Monjita Sarkar are marked 'Not started' — please activate calling IDs.", "09:05");
-
-    insTk.run("TK-504", "General", "Confirm Kutlerri first cohort deployment from AntBox bench", "Rohit", "antbox", "Rahul Sharma", "", "Kutlerri", "cand-natasha", "Forwarded", "Normal", 0, "Yesterday");
-    insMsg.run("TK-504", "Rohit", "Kutlerri table is ready in DB. Confirm whether Natasha deploys here.", "Yesterday");
-
-    // 7. Two-Way HRMS Sync Events (people.theantbox.com <-> IMS)
-    const insSync = db.prepare(
-      "INSERT OR REPLACE INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, ?, ?, ?)"
-    );
-    insSync.run("EVT-9908", "cand-l-1", "people.theantbox.com → IMS", "Shinjini Majumdar (Sydney · ABX-L101) started day on AntBox People · synced to IMS", "08:54");
-    insSync.run("EVT-9910", "cand-l-10", "IMS → people.theantbox.com", "Piyush Pandey (Philips P · ABX-L110) started day in IMS · pushed to AntBox People", "09:05");
-    insSync.run("EVT-9912", "cand-q-1", "people.theantbox.com → IMS", "Arunima Mukhopadhyay (ABX-Q201) started day on AntBox People · synced to IMS", "09:18");
-    insSync.run("EVT-9914", "cand-l-31", "IMS → people.theantbox.com", "Dhruv Mishra (Drew · ABX-L131) started day in IMS · pushed to AntBox People", "09:31");
-
-    db.exec("COMMIT");
-    return { seeded: true, candidates: db.prepare("SELECT COUNT(*) AS cnt FROM candidates").get().cnt };
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  const finalCnt = Number((await db.get("SELECT COUNT(*) AS cnt FROM candidates"))?.cnt || 0);
+  return { seeded: true, candidates: finalCnt, engine: db.engine };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const reset = process.argv.includes("--reset");
-  const res = seedDatabase(DEFAULT_DB_PATH, { reset });
-  console.log(`AntBox IMS DB ready at ${DEFAULT_DB_PATH} (seeded=${res.seeded}, candidates=${res.candidates})`);
+  const res = await seedDatabase(DEFAULT_DB_PATH, { reset });
+  console.log(`AntBox IMS ready (engine=${res.engine}, seeded=${res.seeded}, candidates=${res.candidates})`);
+  await closeDb();
 }

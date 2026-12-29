@@ -7,6 +7,7 @@ import { seedDatabase } from "../db/seed.mjs";
 import { resolveSession } from "./auth.mjs";
 import { createRouter } from "./router.mjs";
 import { startHrmsScheduler } from "./hrms-connector.mjs";
+import { probeHrmsDatabase } from "./hrms-db-bridge.mjs";
 import { registerFloorRoutes } from "./routes/floor.routes.mjs";
 import { registerDbRoutes } from "./routes/db.routes.mjs";
 import { registerPerformanceRoutes } from "./routes/performance.routes.mjs";
@@ -39,8 +40,18 @@ const PUBLIC_API_ROUTES = new Set([
 ]);
 
 export function createRequestHandler({ dbPath = DEFAULT_DB_PATH, serveStatic = true } = {}) {
-  seedDatabase(dbPath, { reset: false });
   const router = createRouter();
+  let initPromise = null;
+
+  const ensureReady = () => {
+    if (!initPromise) {
+      initPromise = seedDatabase(dbPath, { reset: false }).catch(err => {
+        initPromise = null;
+        throw err;
+      });
+    }
+    return initPromise;
+  };
 
   registerFloorRoutes(router);
   registerDbRoutes(router);
@@ -49,28 +60,40 @@ export function createRequestHandler({ dbPath = DEFAULT_DB_PATH, serveStatic = t
   registerTicketRoutes(router);
   registerIntegrationRoutes(router);
 
-  router.get("/api/health", () => ({
-    ok: true,
-    service: "antbox-ims",
-    hrms: process.env.HRMS_BASE_URL || "https://people.theantbox.com/",
-    runtime: process.env.VERCEL ? "vercel-serverless" : "node-http",
-    timestamp: new Date().toISOString()
-  }));
+  router.get("/api/health", async ({ db }) => {
+    const hrmsDb = await probeHrmsDatabase(db).catch(() => ({ connected: false }));
+    return {
+      ok: true,
+      service: "antbox-ims",
+      database: db.engine,
+      hrmsLiveSync: Boolean(hrmsDb?.connected),
+      hrms: process.env.HRMS_BASE_URL || "https://people.theantbox.com/",
+      runtime: process.env.VERCEL ? "vercel-serverless" : "node-http",
+      timestamp: new Date().toISOString()
+    };
+  });
 
   return async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
     if (url.pathname.startsWith("/api/")) {
-      const db = getDb(dbPath);
-      const persona = resolveSession(req, db);
-      if (!persona && !PUBLIC_API_ROUTES.has(url.pathname)) {
-        res.writeHead(401, { "Content-Type": "application/json; charset=utf-8" });
-        return res.end(JSON.stringify({ authenticated: false, error: "Please sign in with your work email." }));
-      }
-      const handled = await router.handle(req, res, { db, persona });
-      if (!handled) {
-        res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: `Route not found: ${req.method} ${url.pathname}` }));
+      try {
+        await ensureReady();
+        const db = getDb(dbPath);
+        const persona = await resolveSession(req, db);
+        if (!persona && !PUBLIC_API_ROUTES.has(url.pathname)) {
+          res.writeHead(401, { "Content-Type": "application/json; charset=utf-8" });
+          return res.end(JSON.stringify({ authenticated: false, error: "Please sign in with your work email." }));
+        }
+        const handled = await router.handle(req, res, { db, persona });
+        if (!handled) {
+          res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ error: `Route not found: ${req.method} ${url.pathname}` }));
+        }
+      } catch (err) {
+        console.error("[API ERROR]", err);
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "Something went wrong. Please try again." }));
       }
       return;
     }

@@ -5,6 +5,7 @@ import {
   probeAntBoxPeople, pushClockToAntBoxPeople, pullFromAntBoxPeople,
   flushHrmsOutbox, importHrmsRecords, verifyWebhookSignature
 } from "../hrms-connector.mjs";
+import { pushClockToAntBoxPeopleDb } from "../hrms-db-bridge.mjs";
 import { HttpError } from "../router.mjs";
 
 function parseCsvText(csvText) {
@@ -20,41 +21,36 @@ function parseCsvText(csvText) {
 }
 
 export function registerIntegrationRoutes(router) {
-  // 1. Read & Update AntBox People HRMS Connection Settings (https://people.theantbox.com/)
-  router.get("/api/integrations/hrms/config", ({ db }) => ({
+  router.get("/api/integrations/hrms/config", async ({ db }) => ({
     ok: true,
-    config: getHrmsConfigPublic(db)
+    config: await getHrmsConfigPublic(db)
   }));
 
-  router.patch("/api/integrations/hrms/config", ({ db, persona, body }) => {
+  router.patch("/api/integrations/hrms/config", async ({ db, persona, body }) => {
     if (persona.dashboard !== "AntBox") {
-      throw new HttpError(403, "Only Rohit (Admin) or AntBox AM can configure the AntBox People HRMS connection.");
+      throw new HttpError(403, "Only AntBox leadership can update connection settings.");
     }
-    const config = updateHrmsConfig(db, body);
+    const config = await updateHrmsConfig(db, body);
     return { ok: true, config };
   });
 
-  // 2. Live HTTPS Probe to https://people.theantbox.com/
   router.post("/api/integrations/hrms/probe", async ({ db, persona }) => {
     if (persona.dashboard === "Candidate") throw new HttpError(403, "Forbidden");
-    return await probeAntBoxPeople(db);
+    return probeAntBoxPeople(db);
   });
 
-  // 3. Live Pull from https://people.theantbox.com/ configured API endpoints
   router.post("/api/integrations/hrms/pull", async ({ db, persona }) => {
     if (persona.dashboard === "Candidate") throw new HttpError(403, "Forbidden");
-    return await pullFromAntBoxPeople(db);
+    return pullFromAntBoxPeople(db);
   });
 
-  // 4. Retry/Flush Outbound Clock Queue -> https://people.theantbox.com/
   router.post("/api/integrations/hrms/flush-outbox", async ({ db, persona }) => {
-    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only AntBox Admin/AM can flush HRMS outbox.");
-    return await flushHrmsOutbox(db);
+    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only AntBox team can sync pending events.");
+    return flushHrmsOutbox(db);
   });
 
-  // 5. Bulk Import JSON or CSV Export from https://people.theantbox.com/
-  router.post("/api/integrations/hrms/import", ({ db, persona, body }) => {
-    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only AntBox Admin/AM can bulk-import HRMS records.");
+  router.post("/api/integrations/hrms/import", async ({ db, persona, body }) => {
+    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only AntBox team can import attendance records.");
     let records = [];
     if (Array.isArray(body.records)) records = body.records;
     else if (typeof body.csv === "string" && body.csv.trim()) records = parseCsvText(body.csv);
@@ -63,35 +59,37 @@ export function registerIntegrationRoutes(router) {
         const parsed = JSON.parse(body.json);
         records = Array.isArray(parsed) ? parsed : (parsed.records || parsed.employees || []);
       } catch {
-        throw new HttpError(400, "Invalid JSON payload for HRMS import.");
+        throw new HttpError(400, "Could not read the pasted data.");
       }
     }
-    if (!records.length) throw new HttpError(400, "Provide at least one record via records[], csv, or json.");
-    return importHrmsRecords(db, records, body.source || "people.theantbox.com Bulk Import");
+    if (!records.length) throw new HttpError(400, "Please paste at least one attendance row.");
+    return importHrmsRecords(db, records, body.source || "AntBox People");
   });
 
-  // 6. TWO-WAY Attendance Sync: IMS -> AntBox People HRMS (Start my day / End my day)
+  // Two-way Attendance Clock In / Clock Out (writes directly to AntBox People DB when connected!)
   router.post("/api/attendance/clock", async ({ db, persona, body }) => {
     const now = new Date().toTimeString().slice(0, 5);
-    const state = getAppState(db);
+    const state = await getAppState(db);
     const candidateId = body.candidateId || persona.candidateId;
 
     if (persona.dashboard === "Candidate" && candidateId !== persona.candidateId) {
-      throw new HttpError(403, "Candidates can only clock in/out for themselves.");
+      throw new HttpError(403, "You can only update your own attendance.");
     }
 
     if (candidateId) {
-      const cand = db.prepare("SELECT * FROM candidates WHERE id = ?").get(candidateId);
-      if (!cand) throw new HttpError(404, "Candidate not found.");
+      const cand = await db.get("SELECT * FROM candidates WHERE id = ?", candidateId);
+      if (!cand) throw new HttpError(404, "Team member not found.");
 
       const nextStatus = body.status || (cand.hrms_status === "in" ? "out" : "in");
-      if (!["in", "out"].includes(nextStatus)) throw new HttpError(400, "status must be 'in' or 'out'.");
+      if (!["in", "out"].includes(nextStatus)) throw new HttpError(400, "Status must be 'in' or 'out'.");
 
       const clockIn = nextStatus === "in" ? now : cand.clock_in;
       const clockOut = nextStatus === "out" ? now : "";
 
-      db.prepare("UPDATE candidates SET hrms_status = ?, clock_in = ?, clock_out = ?, hrms_last_synced_at = datetime('now') WHERE id = ?")
-        .run(nextStatus, clockIn, clockOut, cand.id);
+      await db.run(
+        "UPDATE candidates SET hrms_status = ?, clock_in = ?, clock_out = ?, hrms_last_synced_at = datetime('now') WHERE id = ?",
+        nextStatus, clockIn, clockOut, cand.id
+      );
 
       const pushRes = await pushClockToAntBoxPeople(db, {
         candidate: cand,
@@ -101,16 +99,19 @@ export function registerIntegrationRoutes(router) {
         workDate: state.currentWorkDate
       });
 
-      const cnt = db.prepare("SELECT COUNT(*) AS cnt FROM hrms_sync_events").get().cnt;
+      const cntRow = await db.get("SELECT COUNT(*) AS cnt FROM hrms_sync_events");
+      const cnt = Number(cntRow?.cnt || 0);
       const eventCode = `EVT-${9920 + cnt}`;
-      const msg = `${cand.name} (${cand.emp_id}) ${nextStatus === "in" ? "started day" : "ended day"} in IMS · ${pushRes.syncStatus === "synced" ? "pushed live to people.theantbox.com" : "saved & queued in HRMS outbox"}`;
+      const msg = `${cand.name} ${nextStatus === "in" ? "started their day" : "ended their day"}${pushRes.syncStatus === "synced" ? " · synced with AntBox People" : ""}`;
 
-      db.prepare("INSERT OR IGNORE INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, 'IMS → people.theantbox.com', ?, ?)")
-        .run(eventCode, cand.id, msg, now);
+      await db.run(
+        "INSERT INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, 'IMS → AntBox People', ?, ?) ON CONFLICT(event_code) DO NOTHING",
+        eventCode, cand.id, msg, now
+      );
 
       return {
         ok: true,
-        direction: "IMS → people.theantbox.com",
+        direction: "IMS → AntBox People",
         syncStatus: pushRes.syncStatus,
         outboxId: pushRes.outboxId,
         eventCode,
@@ -121,43 +122,54 @@ export function registerIntegrationRoutes(router) {
       };
     }
 
-    // AntBox staff clock in/out (Rohit / AM)
-    const staff = db.prepare("SELECT * FROM antbox_users WHERE name = ?").get(persona.name);
+    // AntBox core staff clock in/out
+    const staff = await db.get("SELECT * FROM antbox_users WHERE name = ?", persona.name);
     if (staff) {
       const nextStatus = body.status || (staff.status === "in" ? "out" : "in");
       const clockIn = nextStatus === "in" ? now : staff.clock_in;
       const clockOut = nextStatus === "out" ? now : "";
-      db.prepare("UPDATE antbox_users SET status = ?, clock_in = ?, clock_out = ? WHERE id = ?")
-        .run(nextStatus, clockIn, clockOut, staff.id);
-      const cnt = db.prepare("SELECT COUNT(*) AS cnt FROM hrms_sync_events").get().cnt;
-      const eventCode = `EVT-${9920 + cnt}`;
-      db.prepare("INSERT OR IGNORE INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, NULL, 'IMS → people.theantbox.com', ?, ?)")
-        .run(eventCode, `${staff.name} ${nextStatus === "in" ? "started day" : "ended day"} in IMS · synced to AntBox People`, now);
-      return { ok: true, direction: "IMS → people.theantbox.com", eventCode, staffId: staff.id, status: nextStatus, clockIn, clockOut };
+      await db.run("UPDATE antbox_users SET status = ?, clock_in = ?, clock_out = ? WHERE id = ?", nextStatus, clockIn, clockOut, staff.id);
+      const dbPush = await pushClockToAntBoxPeopleDb(db, { email: staff.email, status: nextStatus }).catch(() => ({ pushed: false }));
+      const cntRow = await db.get("SELECT COUNT(*) AS cnt FROM hrms_sync_events");
+      const eventCode = `EVT-${9920 + Number(cntRow?.cnt || 0)}`;
+      await db.run(
+        "INSERT INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, NULL, 'IMS → AntBox People', ?, ?) ON CONFLICT(event_code) DO NOTHING",
+        eventCode, `${staff.name} ${nextStatus === "in" ? "started their day" : "ended their day"}`, now
+      );
+      return {
+        ok: true,
+        direction: "IMS → AntBox People",
+        syncStatus: dbPush?.pushed ? "synced" : "queued_for_hrms",
+        eventCode,
+        staffId: staff.id,
+        status: nextStatus,
+        clockIn,
+        clockOut
+      };
     }
 
-    throw new HttpError(400, "Specify candidateId or sign in as a Candidate/AntBox user.");
+    throw new HttpError(400, "Please sign in to record attendance.");
   });
 
-  // 7. TWO-WAY Inbound Webhook: https://people.theantbox.com/ -> IMS (attendance, leave, & balance sync)
-  router.post("/api/integrations/hrms/webhook", ({ db, req, body }) => {
-    const cfg = getHrmsConfig(db);
+  // Two-way inbound update from AntBox People
+  router.post("/api/integrations/hrms/webhook", async ({ db, req, body }) => {
+    const cfg = await getHrmsConfig(db);
     if (!verifyWebhookSignature(req, JSON.stringify(body || {}), cfg.webhook_secret)) {
-      throw new HttpError(401, "Invalid X-HRMS-Secret or X-AntBox-Signature header.");
+      throw new HttpError(401, "Invalid signature.");
     }
 
     const cand = body.candidateId
-      ? db.prepare("SELECT * FROM candidates WHERE id = ?").get(body.candidateId)
+      ? await db.get("SELECT * FROM candidates WHERE id = ?", body.candidateId)
       : body.empId
-        ? db.prepare("SELECT * FROM candidates WHERE emp_id = ?").get(body.empId)
-        : db.prepare("SELECT * FROM candidates WHERE lower(email) = ?").get(String(body.email || "").toLowerCase());
+        ? await db.get("SELECT * FROM candidates WHERE emp_id = ?", body.empId)
+        : await db.get("SELECT * FROM candidates WHERE LOWER(email) = ?", String(body.email || "").toLowerCase());
 
-    if (!cand) throw new HttpError(404, "Candidate not matched by candidateId, empId, or email.");
+    if (!cand) throw new HttpError(404, "Team member not found.");
 
     const now = new Date().toTimeString().slice(0, 5);
-    const state = getAppState(db);
+    const state = await getAppState(db);
     const nextStatus = body.status || (cand.hrms_status === "in" ? "out" : "in");
-    if (!["in", "out", "leave"].includes(nextStatus)) throw new HttpError(400, "Invalid HRMS status.");
+    if (!["in", "out", "leave"].includes(nextStatus)) throw new HttpError(400, "Invalid status.");
 
     const clockIn = nextStatus === "in" ? (body.timestamp || now) : cand.clock_in;
     const clockOut = nextStatus === "out" ? (body.timestamp || now) : "";
@@ -165,28 +177,28 @@ export function registerIntegrationRoutes(router) {
     const sickBal = body.sickLeaveBalance != null ? Number(body.sickLeaveBalance) : cand.sick_leave_balance;
     const shiftLabel = body.shift || cand.shift_label || "2:00 – 10:00 PM";
 
-    db.prepare(`
+    await db.run(`
       UPDATE candidates SET
         hrms_status = ?, clock_in = ?, clock_out = ?, shift_label = ?,
         paid_leave_balance = ?, sick_leave_balance = ?, hrms_last_synced_at = datetime('now')
       WHERE id = ?
-    `).run(nextStatus, clockIn, clockOut, shiftLabel, paidBal, sickBal, cand.id);
+    `, nextStatus, clockIn, clockOut, shiftLabel, paidBal, sickBal, cand.id);
 
-    db.prepare(`
+    await db.run(`
       INSERT INTO hrms_attendance_records (candidate_id, work_date, shift_label, status, clock_in, clock_out, elapsed_minutes, source, sync_status, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'AntBox People HRMS', 'synced', datetime('now'))
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'AntBox People', 'synced', datetime('now'))
       ON CONFLICT(candidate_id, work_date) DO UPDATE SET
         shift_label = excluded.shift_label, status = excluded.status,
         clock_in = excluded.clock_in, clock_out = excluded.clock_out,
-        source = 'AntBox People HRMS', sync_status = 'synced', updated_at = datetime('now')
-    `).run(cand.id, state.currentWorkDate, shiftLabel, nextStatus, clockIn, clockOut, Number(body.elapsedMinutes || 0));
+        source = 'AntBox People', sync_status = 'synced', updated_at = datetime('now')
+    `, cand.id, state.currentWorkDate, shiftLabel, nextStatus, clockIn, clockOut, Number(body.elapsedMinutes || 0));
 
-    // Optional leave approval synced from people.theantbox.com (e.g., Kutlerri HRMS leave)
     if (body.leave && body.leave.dates) {
-      db.prepare(`
-        INSERT OR REPLACE INTO leaves (id, candidate_id, dates, day_indices_json, reason, status, manager_checked, decided_by, source)
+      await db.run(`
+        INSERT INTO leaves (id, candidate_id, dates, day_indices_json, reason, status, manager_checked, decided_by, source)
         VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'HRMS')
-      `).run(
+        ON CONFLICT(id) DO UPDATE SET status = excluded.status, dates = excluded.dates
+      `,
         body.leave.id || `lv-hrms-${Date.now()}`,
         cand.id,
         body.leave.dates,
@@ -197,29 +209,29 @@ export function registerIntegrationRoutes(router) {
       );
     }
 
-    const cnt = db.prepare("SELECT COUNT(*) AS cnt FROM hrms_sync_events").get().cnt;
-    const eventCode = body.eventCode || `EVT-${9920 + cnt}`;
-    const msg = `${cand.name} (${cand.emp_id}) ${nextStatus === "in" ? "started day" : nextStatus === "out" ? "ended day" : "on approved leave"} on people.theantbox.com · synced to IMS`;
+    const cntRow = await db.get("SELECT COUNT(*) AS cnt FROM hrms_sync_events");
+    const eventCode = body.eventCode || `EVT-${9920 + Number(cntRow?.cnt || 0)}`;
+    const msg = `${cand.name} ${nextStatus === "in" ? "started their day" : nextStatus === "out" ? "ended their day" : "is on approved leave"} on AntBox People`;
 
-    db.prepare("INSERT OR IGNORE INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, 'people.theantbox.com → IMS', ?, ?)")
-      .run(eventCode, cand.id, msg, now);
-    db.prepare("UPDATE hrms_connection_config SET last_sync_at = datetime('now'), last_sync_summary = ? WHERE id = 1").run(msg);
+    await db.run(
+      "INSERT INTO hrms_sync_events (event_code, candidate_id, direction, message, time_label) VALUES (?, ?, 'AntBox People → IMS', ?, ?) ON CONFLICT(event_code) DO NOTHING",
+      eventCode, cand.id, msg, now
+    );
+    await db.run("UPDATE hrms_connection_config SET last_sync_at = datetime('now'), last_sync_summary = ? WHERE id = 1", msg);
 
-    return { ok: true, direction: "people.theantbox.com → IMS", eventCode, candidateId: cand.id, status: nextStatus, clockIn, clockOut, paidLeaveBalance: paidBal, sickLeaveBalance: sickBal };
+    return { ok: true, direction: "AntBox People → IMS", eventCode, candidateId: cand.id, status: nextStatus, clockIn, clockOut, paidLeaveBalance: paidBal, sickLeaveBalance: sickBal };
   });
 
-  // 8. Sync timestamp for Qapita Shared Google Sheet
-  router.post("/api/integrations/sheets/sync", ({ db, persona }) => {
+  router.post("/api/integrations/sheets/sync", async ({ db, persona }) => {
     if (persona.dashboard === "Candidate") throw new HttpError(403, "Forbidden");
-    const stamp = "Synced " + new Date().toTimeString().slice(0, 5) + " by " + persona.name;
-    db.prepare("UPDATE clients SET sheet_last_sync = ? WHERE id = 'Qapita'").run(stamp);
+    const stamp = "Updated " + new Date().toTimeString().slice(0, 5) + " by " + persona.name;
+    await db.run("UPDATE clients SET sheet_last_sync = ? WHERE id = 'Qapita'", stamp);
     return { ok: true, sheetLastSync: stamp };
   });
 
-  // 9. Admin Demo Reset (re-seeds SQLite cleanly)
-  router.post("/api/integrations/reset-demo", ({ db, persona }) => {
-    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only Rohit (Admin) or AntBox AM can reset demo DB.");
-    seedDatabase(db.__path, { reset: true });
+  router.post("/api/integrations/reset-demo", async ({ db, persona }) => {
+    if (persona.dashboard !== "AntBox") throw new HttpError(403, "Only AntBox leadership can reset sample data.");
+    await seedDatabase(db.__path, { reset: true });
     return { ok: true, reset: true };
   });
 }

@@ -5,12 +5,23 @@ export const ICONS = {
   "Live Floor": '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z"/><path d="M9 21V12h6v9"/>',
   Floor: '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z"/><path d="M9 21V12h6v9"/>',
   Health: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-  "Sheet DB": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
+  Directory: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   Performance: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
   Attendance: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   Leave: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/>',
   Tickets: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2 2 0 0 0 0 3V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2 2 0 0 0 0-3V8Z"/><path d="M13 6v12" stroke-dasharray="2 3"/>',
   "My day": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
+};
+
+export const TAB_LABELS = {
+  "Live Floor": "Live Floor",
+  Health: "Clients",
+  Directory: "Directory",
+  Performance: "Performance",
+  Attendance: "Attendance",
+  Leave: "Time Off",
+  Tickets: "Requests",
+  "My day": "My Day"
 };
 
 export const iconSvg = (path, size = 17) =>
@@ -65,7 +76,6 @@ export function ringSvg(pct, size = 76, color = "var(--brand)") {
   </div>`;
 }
 
-// Multi-segment donut chart for Light 3-state tasks: Completed (green), In Progress (violet), Not Started (track)
 export function taskDonutSvg(breakdown, pct, size = 86) {
   const total = breakdown?.total || 0;
   const r = (size - 14) / 2;
@@ -83,7 +93,7 @@ export function taskDonutSvg(breakdown, pct, size = 86) {
 }
 
 export function sparklineSvg(arr, w = 96, h = 26) {
-  if (!arr || !arr.length) return `<span class="mono" style="font-size:11px;color:var(--subtle)">Internal</span>`;
+  if (!arr || !arr.length) return `<span style="font-size:11.5px;color:var(--subtle)">Internal</span>`;
   const pts = arr.map((v, i) => `${(6 + (i / (arr.length - 1)) * (w - 12)).toFixed(1)},${(h - 5 - (Math.max(0, Math.min(100, v)) / 100) * (h - 10)).toFixed(1)}`).join(" ");
   const last = arr[arr.length - 1], col = last >= 85 ? "#10B981" : last >= 65 ? "#7C3AED" : "#EF4444";
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">

@@ -35,7 +35,7 @@ test.before(async () => {
 
 test.after(async () => {
   await new Promise(resolve => server.close(resolve));
-  closeDb();
+  await closeDb();
   for (const suffix of ["", "-wal", "-shm"]) {
     if (fs.existsSync(tmpDbPath + suffix)) fs.unlinkSync(tmpDbPath + suffix);
   }
@@ -173,7 +173,7 @@ test("5. Two-Way HRMS Attendance Sync (IMS -> people.theantbox.com AND people.th
   });
   assert.equal(imsOut.status, 200);
   assert.equal(imsOut.json.status, "out");
-  assert.equal(imsOut.json.direction, "IMS → people.theantbox.com");
+  assert.equal(imsOut.json.direction, "IMS → AntBox People");
 
   // Direction 2: Intern clocks back in on people.theantbox.com -> webhook syncs HRMS -> IMS
   const hrmsIn = await apiFetch("/api/integrations/hrms/webhook", {
@@ -182,7 +182,7 @@ test("5. Two-Way HRMS Attendance Sync (IMS -> people.theantbox.com AND people.th
   });
   assert.equal(hrmsIn.status, 200);
   assert.equal(hrmsIn.json.status, "in");
-  assert.equal(hrmsIn.json.direction, "people.theantbox.com → IMS");
+  assert.equal(hrmsIn.json.direction, "AntBox People → IMS");
 
   const boot = await apiFetch("/api/bootstrap", { persona: "intern_light" });
   const piyush = boot.json.candidates.find(c => c.id === "cand-l-10");
